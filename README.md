@@ -1,0 +1,123 @@
+# GPS208 V6 custom firmware
+
+English · [Italiano](README.it.md)
+
+Replacement firmware for the management processor (WCH CH579F) of the **GPS208 V6**
+8+2 port PoE switch: local web interface, serial console and UniFi adoption, with no
+vendor cloud.
+
+> [!WARNING]
+> **Experimental. It has only run in an emulator and has never been written to a real
+> switch.** Flashing means erasing the chip, and the factory firmware is read
+> protected: once erased it is **gone for good**. You do it at your own risk.
+
+## What it does
+
+Port traffic is switched by two Realtek RTL8367S and PoE is driven by a separate
+controller, so both keep working while this program restarts.
+
+| Area | Features |
+|---|---|
+| Monitoring | dashboard, watts and voltage per port, statistics, MAC table, cable test |
+| Ports | names, speed, on/off, PoE on/off/cycle, total power limit |
+| Switching | 8 VLANs, selectable management VLAN, LACP and static aggregation, IGMP/MLD snooping, jumbo frames, flow control, loop detection |
+| Traffic | QoS, ACL rules, mirroring, port isolation, rate limit, storm control, EEE |
+| Management | web interface, serial console with backup and restore, firmware update from the browser |
+| UniFi | adoption as a US8P150 (tried only against a simulated controller) |
+
+**Language:** the web interface is in **Italian only**. The serial console and the
+source code are in English.
+
+## Security
+
+The password is neither stored nor sent in clear: the flash holds a salted derived
+key, the page signs every request with it, repeated requests are refused and wrong
+guesses are slowed down. There is **no HTTPS** (it does not fit): someone able to
+alter the traffic between you and the switch can still take over the page. Use a long
+password, keep the switch on a management VLAN and never expose it to the Internet.
+
+First access is `admin` / `admin`, and a new password is required at once. Do that
+first change over a direct cable or from the serial console.
+
+## Hardware
+
+| Part | Role |
+|---|---|
+| WCH CH579F (Cortex-M0, 250 KB flash, 32 KB RAM) | management processor, runs this firmware |
+| 2 × Realtek RTL8367S | the ten ports |
+| Realtek RTL8201F | 100 Mbit/s link of the processor |
+| separate PoE controller | driven over a 9600 baud serial line |
+
+Pinout and protocol notes (in Italian): [gps208-pinout.md](gps208-pinout.md).
+
+## Building
+
+The build script expects Windows and these two packages, which are not included:
+
+1. [xPack GNU Arm Embedded GCC](https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases),
+   unpacked so that `tools/gcc/<version>/bin/arm-none-eabi-gcc.exe` exists;
+2. `CH579EVT.ZIP` from [WCH](https://www.wch-ic.com/downloads/CH579EVT_ZIP.html),
+   unpacked into `tools/evt/` (so that `tools/evt/EVT/EXAM/SRC` exists).
+
+```powershell
+python firmware/build.py
+```
+
+It produces `firmware/build/gps208.hex` (recovery block and program, for the serial
+programmer) and `gps208.bin` (program only, for the update page). Building never
+touches the switch.
+
+## Testing without hardware
+
+The tests run the built firmware in a small Cortex-M0 interpreter against simulated
+switch chips, PoE controller, network and UniFi controller. They take several minutes.
+
+```powershell
+pip install cryptography
+```
+```powershell
+python tools/test/test_fw.py
+```
+
+To look at the web page with invented data on `http://localhost:8208`:
+
+```powershell
+python tools/test/serve.py
+```
+
+## Flashing
+
+Read [firmware/LEGGIMI.md](firmware/LEGGIMI.md) (Italian) in full first. In short:
+
+- work from a 3.3 V bench supply with **mains disconnected**, never both;
+- put about 10 kΩ in series on the adapter's TX line;
+- pull PB22 (pin 17) to ground to start the WCH serial bootloader;
+- keep the bootloader enabled and **do not erase the DataFlash**, which holds the
+  factory identity of the unit.
+
+What only real hardware can confirm (internal clock, switch registers, DHCP on a new
+management VLAN, UniFi with a real controller) is listed in the same file.
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `firmware/src` | program and recovery block |
+| `firmware/web` | the web page |
+| `firmware/unifi` | UniFi agent |
+| `firmware/wch` | WCH network library and driver |
+| `tools/test` | interpreter, fake switch and tests |
+| `*.ps1` | serial configuration and read-only bootloader and PoE helpers |
+
+## Credits and licences
+
+- UniFi agent adapted from [HoraFlex](https://github.com/msaifuddin/HoraFlex), MIT
+  ([licence](firmware/unifi/LICENSE-HoraFlex)).
+- [RTLPlayground](https://github.com/hlyi/RTLPlayground),
+  [rtl8367-controller](https://github.com/maxx-ukoo/rtl8367-controller) and
+  [goodtop-unifi](https://github.com/Perkka2/goodtop-unifi) were references.
+- `firmware/wch` is © Nanjing Qinheng Microelectronics (WCH), to be used only with
+  their microcontrollers, as stated in the files (`eth_driver.c` is modified).
+
+This project is not affiliated with the switch maker, WCH, Realtek or Ubiquiti. UniFi
+is a trademark of Ubiquiti.

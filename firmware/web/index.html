@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPS208</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%232f6fed'/%3E%3Cpath d='M9 2 4 9h4l-1 5 5-7H8z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f2f4f8;--panel:#fff;--panel2:#eef1f6;--line:#dfe4ec;--fg:#17202c;--mut:#657182;--ac:#2f6fed;--ac2:#8a5cf6;--ok:#17924e;--warn:#b86e00;--bad:#d0353f;--shadow:0 1px 2px #1b2b4b0f,0 4px 16px #1b2b4b0a;--chassis:#1d232e;color-scheme:light}
+:root[data-theme=dark]{--bg:#0d1016;--panel:#151a23;--panel2:#1d2430;--line:#29313f;--fg:#e7ecf4;--mut:#8d99ab;--ac:#5b8cff;--ac2:#a985ff;--ok:#3ecf7a;--warn:#e3a53b;--bad:#ff6b72;--shadow:none;--chassis:#090b10;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app{display:flex;min-height:100vh}
+nav{width:220px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;font-weight:700;font-size:16px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;display:grid;place-items:center}
+.brand small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--mut);text-decoration:none;white-space:nowrap}
+nav a:hover{background:var(--panel2);color:var(--fg)}
+nav a.on{background:var(--ac);color:#fff}
+nav .sec{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);padding:14px 10px 4px}
+nav .foot{margin-top:auto;display:flex;gap:6px;padding-top:12px}
+main{flex:1;min-width:0;padding:22px 26px 60px;max-width:1180px}
+h1{font-size:22px;margin:0 0 2px}
+.sub{color:var(--mut);margin:0 0 18px}
+h2{font-size:14px;margin:0 0 12px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);margin-bottom:16px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px}
+.grid>.card{margin:0}
+.cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.kpi span{color:var(--mut);font-size:12px}
+.kpi b{display:block;font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi b small{font-size:13px;color:var(--mut);font-weight:500;margin-left:3px}
+.kpi i{font-style:normal;font-size:12px;color:var(--mut)}
+.bar{height:6px;border-radius:4px;background:var(--panel2);overflow:hidden;margin:6px 0 2px}
+.bar u{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2));border-radius:4px;transition:width .5s}
+.bar u.hot{background:var(--bad)}
+.wrap{overflow-x:auto;margin:0 -6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:600}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+th.c,td.c{text-align:center}
+tr:last-child td{border-bottom:0}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover{border-color:var(--ac)}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+button.bad{color:var(--bad)}
+button.ic{padding:5px 7px}
+button:disabled{opacity:.45;cursor:default}
+input,select{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 10px;min-width:0}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+input[type=number]{width:100px}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--ac)}
+.form{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));margin-bottom:14px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+.form input,.form select{color:var(--fg);font-size:14px;width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sw{position:relative;width:38px;height:22px;border-radius:12px;background:var(--line);border:0;padding:0;flex:none;transition:background .2s}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .2s}
+.sw.on{background:var(--ok)}.sw.on:after{left:19px}
+.tag{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;background:var(--panel2);color:var(--mut)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.tag.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.note{color:var(--mut);font-size:12.5px;margin:10px 0 0}
+.alert{border-radius:11px;padding:10px 14px;margin-bottom:14px;background:color-mix(in srgb,var(--warn) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.chassis{background:var(--chassis);border-radius:14px;padding:14px 10px;display:flex;gap:4px;overflow-x:auto;margin-bottom:16px;align-items:flex-end}
+.jack{flex:1;min-width:52px;background:none;border:1px solid transparent;border-radius:10px;color:#cfd7e6;padding:6px 3px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.jack:hover{background:#ffffff0d;border-color:#ffffff22}.jack.sel{background:#ffffff14;border-color:var(--ac)}
+.jack svg{width:42px;height:36px}
+.jack b{font-size:11px}.jack small{font-size:10px;color:#8b97ab;min-height:14px}
+.jack.up1000 .led{fill:#3ddc84}.jack.up100 .led{fill:#ffb020}
+.led{fill:#3a4355}
+.jack .bolt{fill:#ffd84d;visibility:hidden}.jack.pw .bolt{visibility:visible}
+.jack.off{opacity:.4}
+.gap{width:1px;background:#ffffff26;align-self:stretch;margin:0 4px}
+.ports8{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+.pcard header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pcard .w{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums}
+.chart{width:100%;height:130px;display:block}
+.chart path.a{fill:var(--ac);opacity:.14}.chart path.l{fill:none;stroke:var(--ac);stroke-width:1.8;vector-effect:non-scaling-stroke}
+.chart line{stroke:var(--line);vector-effect:non-scaling-stroke}
+.legend{display:flex;justify-content:space-between;color:var(--mut);font-size:12px}
+.vt th,.vt td{padding:6px 2px}.vt select{padding:4px 2px}.vt input{width:92px}
+.cell{width:32px;height:30px;justify-content:center;padding:0;font-weight:700;border-radius:7px}
+.cell.U{background:var(--ac);border-color:var(--ac);color:#fff}
+.cell.T{background:var(--ac2);border-color:var(--ac2);color:#fff}
+#toast{position:fixed;right:18px;bottom:18px;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:11px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1;transform:none}
+.full{min-height:100vh;display:grid;place-items:center;padding:16px}
+.full form{width:320px;max-width:100%;display:flex;flex-direction:column;gap:12px;padding:28px}
+.full .brand{justify-content:center}
+[hidden]{display:none!important}
+@media(max-width:760px){
+#app{flex-direction:column}
+nav{width:100%;height:auto;position:sticky;z-index:5;flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
+nav .brand,nav .sec{display:none}nav .foot{margin:0;padding:0}
+main{padding:16px 12px 70px}.cols{grid-template-columns:1fr}
+}
+</style>
+
+<div id="login" class="full" hidden>
+ <form class="card">
+  <div class="brand"><span class="logo" data-i="bolt"></span><div>GPS208<small>gestione dello switch</small></div></div>
+  <input name="user" value="admin" placeholder="Utente" autocomplete="username" required>
+  <input name="pass" type="password" placeholder="Password" autocomplete="current-password" required autofocus>
+  <button class="pri" style="justify-content:center">Entra</button>
+  <div class="note" id="loginmsg" role="alert"></div>
+ </form>
+</div>
+
+<div id="first" class="full" hidden>
+ <form class="card">
+  <div class="brand"><span class="logo" data-i="bolt"></span><div>Primo accesso<small>scegli la tua password</small></div></div>
+  <input name="p1" type="password" placeholder="Nuova password" autocomplete="new-password" required>
+  <input name="p2" type="password" placeholder="Ripetila" autocomplete="new-password" required>
+  <button class="pri" style="justify-content:center">Salva ed entra</button>
+  <div class="note">Da 6 a 23 caratteri, senza spazi né lettere accentate. La stessa password vale sulla seriale.</div>
+  <div class="note" id="firstmsg" role="alert"></div>
+ </form>
+</div>
+
+<div id="app" hidden>
+ <nav id="nav"></nav>
+ <main>
+  <div id="alerts"></div>
+  <div id="view"></div>
+ </main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const ICONS={
+ bolt:'M13 2 4 14h6l-1 8 9-12h-6z',
+ home:'M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10',
+ power:'M12 3v8M7 6a8 8 0 1 0 10 0',
+ port:'M4 5h16v11h-4v3H8v-3H4zM8 5v4M12 5v4M16 5v4',
+ chart:'M4 20V10M10 20V4M16 20v-7M2 20h20',
+ vlan:'M12 3 3 8l9 5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5',
+ mac:'M4 6h16M4 12h16M4 18h16M8 3v18',
+ mirror:'M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5',
+ iso:'M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6z',
+ band:'M12 13 17 7M4 18a9 9 0 1 1 16 0',
+ leaf:'M5 19C5 9 11 4 20 4c0 10-6 16-15 15zM5 19c3-5 6-7 9-9',
+ cloud:'M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1-1 9z',
+ gear:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+ up:'M12 16V4M7 9l5-5 5 5M4 20h16',
+ theme:'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
+ out:'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
+ cycle:'M20 11a8 8 0 1 0-2 6M20 4v7h-7'
+};
+const icon=n=>{const s=document.createElement('span');s.innerHTML='<svg class="i" viewBox="0 0 24 24"><path d="'+ICONS[n]+'"/></svg>';return s.firstChild};
+function h(tag,attrs,...kids){
+ const e=document.createElement(tag);
+ for(const k in attrs||{}){const v=attrs[k];if(k.startsWith('on'))e[k]=v;else if(k==='value'||k==='checked'||k==='selected'||k==='disabled'){e[k]=v}else if(v!==null&&v!==false)e.setAttribute(k,v)}
+ for(const c of kids.flat(9))if(c!==null&&c!==undefined&&c!==false)e.append(c.nodeType?c:String(c));
+ return e;
+}
+const $=id=>document.getElementById(id);
+const select=(opts,val,attrs)=>{const s=h('select',attrs,opts.map(([v,t])=>h('option',{value:v},t)));s.value=val;return s};
+const toggle=(on,fn,label)=>h('button',{type:'button',class:'sw'+(on?' on':''),role:'switch','aria-checked':!!on,'aria-label':label,onclick:fn});
+const fmt=(n,u)=>{let i=0;while(n>=(u==='B'?1024:1000)&&i<4){n/=u==='B'?1024:1000;i++}return (i?n.toFixed(n<10?2:1):Math.round(n))+' '+['','k','M','G','T'][i]+u};
+const dur=s=>{const d=Math.floor(s/86400),hh=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return (d?d+'g ':'')+hh+'h '+m+'m'};
+let toastT;
+function toast(t){const e=$('toast');e.textContent=t;e.className='show';clearTimeout(toastT);toastT=setTimeout(()=>e.className='',3500)}
+
+/* ---- signing: the password never leaves the page (see auth.c) ----
+   http pages have no crypto.subtle, so SHA-256 is written out here */
+const K=[],H0=[];
+for(let n=2,i=0;i<64;n++){let p=1;for(let d=2;d*d<=n;d++)if(!(n%d))p=0;if(p){if(i<8)H0[i]=Math.sqrt(n)%1*2**32|0;K[i++]=Math.cbrt(n)%1*2**32|0}}
+function sha256(d){
+ const n=d.length,m=new Uint8Array(n+72&~63),v=new DataView(m.buffer),w=new Int32Array(64),H=H0.slice(),r=(x,s)=>x>>>s|x<<32-s;
+ m.set(d);m[n]=128;v.setUint32(m.length-4,n*8);
+ for(let o=0;o<m.length;o+=64){
+  for(let i=0;i<64;i++){
+   if(i<16){w[i]=v.getInt32(o+4*i);continue}
+   const x=w[i-15],y=w[i-2];
+   w[i]=(r(x,7)^r(x,18)^x>>>3)+w[i-7]+(r(y,17)^r(y,19)^y>>>10)+w[i-16];
+  }
+  let [a,b,c,q,e,f,g,h]=H;
+  for(let i=0;i<64;i++){
+   const x=h+(r(e,6)^r(e,11)^r(e,25))+(g^e&(f^g))+K[i]+w[i]|0,y=(r(a,2)^r(a,13)^r(a,22))+(a&b|c&(a|b))|0;
+   h=g;g=f;f=e;e=q+x|0;q=c;c=b;b=a;a=x+y|0;
+  }
+  [a,b,c,q,e,f,g,h].forEach((x,i)=>H[i]=H[i]+x|0);
+ }
+ const out=new Uint8Array(32),o=new DataView(out.buffer);
+ H.forEach((x,i)=>o.setInt32(4*i,x));
+ return out;
+}
+const enc=s=>new TextEncoder().encode(s);
+const join=(a,b)=>{const o=new Uint8Array(a.length+b.length);o.set(a);o.set(b,a.length);return o};
+const hex=a=>[...a].map(b=>b.toString(16).padStart(2,'0')).join('');
+const unhex=s=>Uint8Array.from(s.match(/../g),x=>parseInt(x,16));
+function hmac(key,data){
+ const pad=(x,d)=>{const m=new Uint8Array(64).fill(x);key.forEach((b,i)=>m[i]^=b);return sha256(join(m,d))};
+ return pad(92,pad(54,data));
+}
+function derive(salt,text){let k=sha256(join(salt,enc(text)));for(let i=1;i<1000;i++)k=sha256(k);return k}
+
+/* ---- talking to the switch: one request at a time, it has two sockets ---- */
+let auth=null,chain=Promise.resolve();
+try{auth=JSON.parse(sessionStorage.getItem('gps208'))}catch(e){}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const save=()=>sessionStorage.setItem('gps208',JSON.stringify(auth));
+/* the counter follows the clock, so two tabs stay in step */
+const tick=()=>Math.max(0,Math.floor((Date.now()-17e11)/100));
+async function hello(){
+ const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
+ try{return await(await fetch('/api/hello',{cache:'no-store',signal:ac.signal})).json()}finally{clearTimeout(t)}
+}
+/* the nonce changes when the switch restarts */
+function adopt(g){auth.n=g.n;auth.off=Math.max(0,g.c+1-tick());save()}
+const next=()=>auth.c=Math.max(auth.c+1,tick()+auth.off);
+function sign(method,path,body,count){
+ const data=body instanceof Uint8Array?body:enc(body||'');
+ return 'GPS '+auth.n+'.'+count+'.'+hex(hmac(unhex(auth.k),join(enc(auth.n+'\n'+count+'\n'+method+' '+path+'\n'),data))).slice(0,32);
+}
+function api(path,opt){
+ const run=async()=>{
+  let stale=0;
+  for(let n=0;;n++){
+   const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
+   try{
+    if(!auth)throw new Error('401');
+    const o=Object.assign({headers:{},signal:ac.signal,cache:'no-store'},opt),count=next();
+    if(typeof o.body==='function')o.body=o.body(count);
+    o.headers=Object.assign({Authorization:sign(o.method||'GET',path,o.body,count)},o.headers);
+    const r=await fetch(path,o);
+    if(r.status===401){logout();throw new Error('401')}
+    if(r.status===429){const g=await hello();logout('Troppi tentativi: riprova tra '+g.wait+' secondi.');throw new Error('429')}
+    /* refused without being run: greet again and repeat */
+    if(r.status===409){if(stale++<3){adopt(await hello());n--;continue}throw new Error('409')}
+    const text=await r.text();
+    auth&&(auth.used=count);
+    return o.method==='POST'||o.raw?text:JSON.parse(text);
+   }catch(e){
+    if(e.message==='401'||e.message==='429'||(opt&&opt.method==='POST')||n>=2)throw e;
+    await wait(500);
+   }finally{clearTimeout(t)}
+  }
+ };
+ const p=chain.then(run);
+ chain=p.catch(()=>{});
+ return p;
+}
+async function post(path,body,quiet){
+ try{
+  const t=await api(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body||''});
+  if(!quiet&&t!=='ok')toast(t);
+  await refresh();
+  return t;
+ }catch(e){toast('Lo switch non ha risposto');return ''}
+}
+
+/* ---- live data ---- */
+let S=null,view=null,timer,lost=0;
+const prev=[],rate=[],hist={in:[],out:[],w:[]},base=[];
+function measure(){
+ S.ports.forEach((p,i)=>{
+  const o=prev[i];
+  if(!o){prev[i]=p;rate[i]={rx:0,tx:0,rxp:0,txp:0};return}
+  const dt=((p.t-o.t)&65535)/1000;
+  if(!dt)return;
+  const d=(a,b)=>Math.max(0,a-b)/dt;
+  rate[i]={rx:d(p.rx,o.rx)*8,tx:d(p.tx,o.tx)*8,rxp:d(p.rxp,o.rxp),txp:d(p.txp,o.txp)};
+  prev[i]=p;
+ });
+ const push=(a,v)=>{a.push(v);if(a.length>60)a.shift()};
+ push(hist.in,rate.reduce((s,r)=>s+r.rx,0));
+ push(hist.w,S.dw/10);
+}
+async function refresh(){
+ try{S=await api('/api/status');lost=0}catch(e){lost++;alerts();return}
+ measure();alerts();
+ if(view&&view.update)view.update();
+}
+function loop(){clearTimeout(timer);timer=setTimeout(async()=>{if(!document.hidden&&!busy)await refresh();if(auth)loop()},3000)}
+let busy=false;
+
+function alerts(){
+ const a=[];
+ if(lost>1)a.push(h('div',{class:'alert'},'Lo switch non risponde.'));
+ if(S){
+  if(S.pend>0)a.push(h('div',{class:'alert'},h('b',null,'Modifica VLAN in prova: '+S.pend+' s'),h('span',null,'Se non confermi torna tutto com’era.'),
+   h('button',{class:'pri',onclick:confirmVlan},'Conferma e salva'),h('button',{onclick:()=>post('/api/revert').then(()=>go(route))},'Annulla')));
+  if(!S.poeok)a.push(h('div',{class:'alert'},'Il controllore PoE non risponde: watt e volt non sono disponibili.'));
+  if(S.c.limit&&S.dw/10>S.c.limit)a.push(h('div',{class:'alert'},'Potenza PoE oltre il limite impostato.'));
+ }
+ $('alerts').replaceChildren(...a);
+}
+
+/* ---- shared pieces ---- */
+const kpi=(label)=>{const b=h('b'),i=h('i'),bar=h('u'),box=h('div',{class:'bar',hidden:''},bar);const e=h('div',{class:'card kpi'},h('span',null,label),b,box,i);
+ return {e,set(v,unit,note,pct){b.replaceChildren(v,unit?h('small',null,unit):'');i.textContent=note||'';if(pct!==undefined){box.hidden=false;bar.style.width=Math.min(100,pct)+'%';bar.className=pct>90?'hot':''}}}};
+function chart(title,data,unit){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),now=h('b'),max=h('span');
+ svg.setAttribute('class','chart');svg.setAttribute('viewBox','0 0 590 100');svg.setAttribute('preserveAspectRatio','none');
+ return {e:h('div',{class:'card'},h('h2',null,title,now),svg,h('div',{class:'legend'},h('span',null,'ultimi 3 minuti'),max)),
+  update(){
+   const m=Math.max(1,...data)*1.15,pts=data.map((v,i)=>((60-data.length+i)*10)+' '+(100-v/m*96).toFixed(1));
+   let p='<line x1="0" y1="52" x2="590" y2="52"/>';
+   if(pts.length>1)p+='<path class="a" d="M'+pts[0].split(' ')[0]+' 100 L'+pts.join(' L')+' L590 100Z"/><path class="l" d="M'+pts.join(' L')+'"/>';
+   svg.innerHTML=p;
+   const f=v=>unit==='W'?v.toFixed(1)+' W':fmt(v,unit);
+   now.textContent=f(data[data.length-1]||0);max.textContent='scala '+f(m);
+  }};
+}
+const linkTag=p=>!p.en?h('span',{class:'tag bad'},'spenta'):p.up?h('span',{class:'tag '+(p.speed>=1000?'ok':'warn')},p.speed>=1000?'1 Gb/s':p.speed+' Mb/s'+(p.full?'':' half')):h('span',{class:'tag'},'scollegata');
+const pname=i=>S.ports[i].name||('Porta '+(i+1));
+function setPort(i,on){
+ if(!on&&!confirm('Spegnere il collegamento della porta '+(i+1)+' ('+pname(i)+')?'))return;
+ post('/api/port?p='+(i+1)+'&a='+(on?'on':'off'));
+}
+function setPoe(i,a){
+ if(a!=='on'&&!confirm((a==='off'?'Togliere alimentazione a ':'Spegnere e riaccendere ')+pname(i)+'?'))return;
+ post('/api/poe?p='+(i+1)+'&a='+a);
+}
+function rename(i){const v=prompt('Nome della porta '+(i+1),S.ports[i].name);if(v!==null)post('/api/name?p='+(i+1),'name='+encodeURIComponent(v.slice(0,19)))}
+const table=(heads,rows,cls)=>h('div',{class:'wrap'},h('table',{class:cls||null},h('thead',null,h('tr',null,heads.map(x=>{const [t,c]=Array.isArray(x)?x:[x];return h('th',{class:c||null},t)}))),rows));
+const head=(title,sub)=>[h('h1',null,title),h('p',{class:'sub'},sub)];
+const jackSvg=()=>{const s=h('span');s.innerHTML='<svg viewBox="0 0 42 36"><rect x="1" y="1" width="40" height="34" rx="5" fill="#2b3445" stroke="#465268"/><path d="M9 9h24v14h-6v6H15v-6H9z" fill="#0b0e14"/><path d="M14 9v5M18 9v5M22 9v5M26 9v5" stroke="#c9a54a" stroke-width="1.5"/><circle class="led" cx="7" cy="30" r="3"/><path class="bolt" d="M35 24l-5 6h3l-1 5 5-6h-3z"/></svg>';return s.firstChild};
+
+/* ---- screens ---- */
+const SCREENS={
+dash:{t:'Cruscotto',i:'home',make(){
+ const k=[kpi('Potenza PoE'),kpi('Tensione PoE'),kpi('Porte collegate'),kpi('Acceso da')];
+ const traffic=chart('Traffico in ingresso',hist.in,'b/s'),watts=chart('Potenza erogata',hist.w,'W');
+ const chassis=h('div',{class:'chassis'}),detail=h('div'),info=h('p',{class:'sub'}),tb=h('tbody');
+ let sel=-1;
+ const jacks=S.ports.map((p,i)=>{const small=h('small');const b=h('button',{onclick:()=>{sel=sel===i?-1:i;v.update()}},h('b',null,i<8?String(i+1):'UP'+(i-7)),jackSvg(),small);return {b,small}});
+ jacks.forEach((j,i)=>{if(i===8)chassis.append(h('div',{class:'gap'}));chassis.append(j.b)});
+ const v={el:h('div',null,h('h1',null,'Cruscotto'),info,chassis,detail,h('div',{class:'grid'},k.map(x=>x.e)),h('div',{class:'cols'},traffic.e,watts.e),
+   h('div',{class:'card'},h('h2',null,'Porte'),table(['Porta',['Nome','l'],['Stato','l'],'Ingresso','Uscita','Pacchetti/s','Watt','Errori'],tb))),
+  update(){
+   info.textContent='IP '+S.ip+' · MAC '+S.mac+' · firmware '+S.fw;
+   const w=S.dw/10,lim=S.c.limit||150;
+   k[0].set(S.poeok?w.toFixed(1):'–','W',(S.c.limit?'limite ':'alimentatore ')+lim+' W',S.poeok?w/lim*100:0);
+   k[1].set(S.poeok?(S.dv/10).toFixed(1):'–','V',S.poeok&&S.dv?Math.round(w/(S.dv/10)*1000)+' mA in totale':'');
+   k[2].set(S.ports.filter(p=>p.up).length,'/ 10',S.ports.slice(0,8).filter((p,i)=>p.dw>4).length+' alimentano un dispositivo');
+   k[3].set(dur(S.up),'',S.c.unifi?(S.u.ad?'adottato da UniFi':'in attesa di adozione UniFi'):'gestione locale');
+   S.ports.forEach((p,i)=>{const j=jacks[i];j.b.className='jack'+(p.up?(p.speed>=1000?' up1000':' up100'):'')+(p.poe>0&&p.dw>4?' pw':'')+(!p.en?' off':'')+(sel===i?' sel':'');
+    j.b.title=pname(i);j.small.textContent=p.poe>0&&p.dw>4?(p.dw/10).toFixed(1)+' W':p.up?(p.speed>=1000?'1G':p.speed+'M'):''});
+   detail.replaceChildren();
+   if(sel>=0){const p=S.ports[sel],r=rate[sel];
+    detail.append(h('div',{class:'card'},h('h2',null,h('span',null,(sel+1)+' · '+pname(sel)+' ',linkTag(p)),h('button',{onclick:()=>rename(sel)},'Rinomina')),
+     h('div',{class:'row'},h('span',null,'Collegamento '),toggle(p.en,()=>setPort(sel,!p.en),'Collegamento porta'),
+      p.poe>=0?[h('span',null,' PoE '),toggle(p.poe,()=>setPoe(sel,p.poe?'off':'on'),'Alimentazione PoE'),h('button',{onclick:()=>setPoe(sel,'cycle')},icon('cycle'),'Riavvia dispositivo')]:null,
+      h('span',{class:'note',style:'margin:0'},'↓ '+fmt(r.rx,'b/s')+' · ↑ '+fmt(r.tx,'b/s')+(p.poe>=0?' · '+(p.dw/10).toFixed(1)+' W':'')))))}
+   tb.replaceChildren(...S.ports.map((p,i)=>h('tr',null,h('td',null,i+1),h('td',{class:'l'},pname(i)),h('td',{class:'l'},linkTag(p)),
+    h('td',null,fmt(rate[i].rx,'b/s')),h('td',null,fmt(rate[i].tx,'b/s')),h('td',null,Math.round(rate[i].rxp+rate[i].txp)),
+    h('td',null,p.poe>0?(p.dw/10).toFixed(1):'–'),h('td',null,p.err+p.drop))));
+   traffic.update();watts.update();
+  }};
+ return v;
+}},
+
+poe:{t:'PoE',i:'power',make(){
+ const k=[kpi('Potenza totale'),kpi('Tensione'),kpi('Corrente')],watts=chart('Potenza erogata',hist.w,'W');
+ const cards=h('div',{class:'ports8'});
+ const lim=h('input',{type:'number',min:0,max:1000,value:S.c.limit}),keep=select([[0,'No'],[1,'Sì']],S.c.keep);
+ return {el:h('div',null,head('Alimentazione PoE','Consumo di ogni porta, accensione e riavvio dei dispositivi alimentati.'),
+   h('div',{class:'grid'},k.map(x=>x.e)),cards,h('div',{style:'height:16px'}),watts.e,
+   h('div',{class:'card'},h('h2',null,'Regole'),h('div',{class:'form'},h('label',null,'Limite totale in watt (0 = nessuno)',lim),h('label',null,'Ricorda lo stato dopo un riavvio',keep)),
+    h('button',{class:'pri',onclick:()=>post('/api/settings','limit='+(+lim.value)+'&keep='+keep.value)},'Salva'),
+    h('p',{class:'note'},'Superato il limite il firmware spegne la porta che consuma di più, finché non la riaccendi.'))),
+  update(){
+   const w=S.dw/10,v=S.dv/10,max=S.c.limit||150;
+   k[0].set(S.poeok?w.toFixed(1):'–','W','su '+max+' W',S.poeok?w/max*100:0);
+   k[1].set(S.poeok?v.toFixed(1):'–','V','linea di alimentazione');
+   k[2].set(S.poeok&&v?Math.round(w/v*1000):'–','mA','calcolata da watt e volt');
+   cards.replaceChildren(...S.ports.slice(0,8).map((p,i)=>{const pw=p.dw/10,on=p.poe>0;
+    return h('div',{class:'pcard'},h('header',null,h('b',null,(i+1)+' · '+pname(i)),toggle(p.poe,()=>setPoe(i,p.poe?'off':'on'),'PoE porta '+(i+1))),
+     h('div',{class:'w'},S.poeok&&on?pw.toFixed(1):'0.0',h('small',{style:'font-size:14px;color:var(--mut)'},' W')),
+     h('div',{class:'bar'},h('u',{style:'width:'+Math.min(100,pw/30*100)+'%',class:pw>27?'hot':null})),
+     h('div',{class:'row',style:'justify-content:space-between;margin-top:8px'},h('span',{class:'tag '+(!on?'bad':pw>.4?'ok':'')},!on?'spenta':pw>.4?'alimenta':'nessun carico'),
+      h('span',{class:'note',style:'margin:0'},on&&v&&pw>.4?Math.round(pw/v*1000)+' mA':''),h('button',{class:'ic',title:'Riavvia il dispositivo',onclick:()=>setPoe(i,'cycle')},icon('cycle'))));
+   }));
+   watts.update();
+  }};
+}},
+
+ports:{t:'Porte',i:'port',make(){
+ const tb=h('tbody'),learned=Array(10).fill('…');
+ const v={el:h('div',null,head('Porte','Nomi, velocità negoziata e accensione del collegamento.'),
+   h('div',{class:'card'},table(['Porta',['Nome','l'],['Stato','l'],'Dispositivi visti',['Velocità ammessa','c'],['Attiva','c']],tb),
+    h('p',{class:'note'},'La porta di uplink non si può spegnere dalla pagina, per non restare chiusi fuori.'))),
+  update(){
+   if(tb.contains(document.activeElement)&&document.activeElement.tagName==='SELECT')return;
+   tb.replaceChildren(...S.ports.map((p,i)=>{
+    const sp=select([[0,'Automatica'],[1,'Solo 1 Gb/s'],[2,'100 Mb/s full'],[3,'100 Mb/s half'],[4,'10 Mb/s full'],[5,'10 Mb/s half']],p.spd,{onchange:e=>{e.target.blur();post('/api/speed?p='+(i+1)+'&v='+e.target.value)}});
+    const up=S.c.uplink===i+1;
+    return h('tr',null,h('td',null,i+1,up?[' ',h('span',{class:'tag'},'uplink')]:null),
+     h('td',{class:'l'},h('button',{title:'Rinomina',onclick:()=>rename(i)},pname(i))),h('td',{class:'l'},linkTag(p)),h('td',null,learned[i]),
+     h('td',{class:'c'},sp),h('td',{class:'c'},toggle(p.en,()=>setPort(i,!p.en),'Porta '+(i+1))))}));
+  }};
+ api('/api/mac').then(m=>{learned.fill(0);m.forEach(e=>{if(e.p)learned[e.p-1]++});v.update()}).catch(()=>{});
+ return v;
+}},
+
+stats:{t:'Statistiche',i:'chart',make(){
+ const tb=h('tbody'),traffic=chart('Traffico in ingresso',hist.in,'b/s');
+ const minus=(p,i)=>{const b=base[i]||{rx:0,tx:0,rxp:0,txp:0,err:0,drop:0},o={};for(const k in b)o[k]=Math.max(0,p[k]-b[k]);return o};
+ return {el:h('div',null,head('Statistiche','Contatori letti dai due chip di commutazione.'),traffic.e,
+   h('div',{class:'card'},h('h2',null,'Contatori per porta',h('span',{class:'row'},
+     h('button',{onclick:()=>{S.ports.forEach((p,i)=>base[i]={rx:p.rx,tx:p.tx,rxp:p.rxp,txp:p.txp,err:p.err,drop:p.drop});view.update()}},'Azzera la vista'),
+     h('button',{onclick:()=>{base.length=0;view.update()}},'Totali'))),
+    table(['Porta',['Nome','l'],'Ricevuti','Trasmessi','Pacchetti RX','Pacchetti TX','Errori RX','Scartati TX'],tb))),
+  update(){
+   tb.replaceChildren(...S.ports.map((p,i)=>{const c=minus(p,i);
+    return h('tr',null,h('td',null,i+1),h('td',{class:'l'},pname(i)),h('td',null,fmt(c.rx,'B')),h('td',null,fmt(c.tx,'B')),
+     h('td',null,c.rxp.toLocaleString('it')),h('td',null,c.txp.toLocaleString('it')),h('td',null,c.err),h('td',null,c.drop))}));
+   traffic.update();
+  }};
+}},
+
+vlan:{t:'VLAN',i:'vlan',cfg:1,make(C){
+ let list=C.vlan.map(x=>Object.assign({},x)),pvid=C.pvid.slice(),on=C.on,mv=C.mv;
+ const body=h('div');
+ const state=(v,i)=>!(v.m>>i&1)?'–':(v.u>>i&1)?'U':'T';
+ function cycle(v,i){
+  const b=1<<i,s=state(v,i);
+  if(s==='–'){v.m|=b;v.u|=b;list.forEach(o=>{if(o!==v&&(o.u>>i&1)){o.u&=~b;o.m&=~b}});pvid[i]=v.id}
+  else if(s==='U'){v.u&=~b;
+   /* a tagged port keeps (or gets back) an untagged home: VLAN 1 */
+   if(v.id!==1&&!list.some(x=>x.u>>i&1)){list[0].m|=b;list[0].u|=b}
+   if(pvid[i]===v.id){const o=list.find(x=>x.u>>i&1);if(o)pvid[i]=o.id}}
+  else{v.m&=~b;if(pvid[i]===v.id){const o=list.find(x=>x.u>>i&1)||list.find(x=>x.m>>i&1);if(o)pvid[i]=o.id}}
+  draw();
+ }
+ function add(){
+  const n=+prompt('Numero della nuova VLAN (2–4094)','10');
+  if(!n)return;
+  if(n<2||n>4094||n%1||list.some(x=>x.id===n))return toast('Numero non valido o già usato');
+  if(list.length>=8)return toast('Al massimo 8 VLAN');
+  list.push({id:n,m:0,u:0,n:''});draw();
+ }
+ async function apply(){
+  const moved=(on?mv:1)!==(C.on?C.mv:1);
+  if((on||moved)&&!confirm(moved&&S.c.dhcp?'La gestione passa sulla VLAN '+(on?mv:1)+' e chiede lì un nuovo indirizzo. Trovalo nel router (nome gps208), riapri la pagina e conferma entro 3 minuti: altrimenti torna tutto com’era.':
+   moved?'La gestione passa sulla VLAN '+(on?mv:1)+'. Collega il PC a una porta di quella VLAN e conferma entro 60 secondi: altrimenti torna tutto com’era.':
+   'Applicare le VLAN? Avrai 60 secondi per confermare: se perdi il collegamento torna tutto com’era.'))return;
+  SCREENS.vlan.names=list.map(x=>[x.id,x.n]);
+  const t=await post('/api/vlan','on='+(on?1:0)+'&v='+list.map(x=>x.id+':'+x.m.toString(16)+':'+x.u.toString(16)).join(',')+'&p='+pvid.join(',')+'&m='+mv);
+ }
+ function draw(){
+  body.replaceChildren(...[
+   h('div',{class:'card'},h('h2',null,h('span',{class:'row'},toggle(on,()=>{on=on?0:1;draw()},'VLAN attive'),on?'VLAN attive':'VLAN non attive (tutte le porte insieme)'),h('button',{onclick:add},'+ Nuova VLAN')),
+    table(['VLAN',['Nome','l'],...pvid.map((_,i)=>[i<8?i+1:'UP'+(i-7),'c']),''],h('tbody',null,
+     list.map(v=>h('tr',null,h('td',null,h('b',null,v.id)),
+      h('td',{class:'l'},h('input',{value:v.n,maxlength:11,onchange:e=>v.n=e.target.value})),
+      pvid.map((_,i)=>h('td',{class:'c'},h('button',{class:'cell '+state(v,i),title:pname(i),onclick:()=>cycle(v,i)},state(v,i)))),
+      h('td',null,v.id>1?h('button',{class:'ic bad',title:'Elimina',onclick:()=>{list=list.filter(x=>x!==v);if(mv===v.id)mv=1;pvid=pvid.map((p,i)=>p===v.id?(list.find(x=>x.m>>i&1)||list[0]).id:p);draw()}},'✕'):null))),
+     h('tr',null,h('td',null,'PVID'),h('td'),pvid.map((p,i)=>h('td',{class:'c'},select(list.map(x=>[x.id,x.id]),p,{onchange:e=>{pvid[i]=+e.target.value}}))),h('td'))),'vt'),
+    h('p',{class:'note'},'U = senza tag (dispositivi normali) · T = con tag (collegamenti verso altri switch, access point) · – = non fa parte.'),
+    h('div',{class:'form'},h('label',null,'VLAN di gestione (dove rispondono pagina e UniFi, se le VLAN sono attive)',select(list.map(x=>[x.id,x.id+(x.n?' · '+x.n:'')]),mv,{onchange:e=>mv=+e.target.value}))),
+    h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'pri',onclick:apply},'Applica'),h('button',{onclick:()=>go('vlan')},'Annulla modifiche'))),
+   C.int.some(x=>x.link<0)||C.int.every(x=>x.cpu<0)?h('div',{class:'alert'},'Il firmware non ha ancora riconosciuto i collegamenti interni tra i due chip: le VLAN non possono essere attivate. Vedi Sistema → Collegamenti interni.'):null,
+   S.u.vlan?h('div',{class:'alert'},'Il controller UniFi ha chiesto delle VLAN: vanno impostate qui, non vengono copiate dal controller.'):null].filter(Boolean));
+ }
+ draw();
+ return {el:h('div',null,head('VLAN','Fino a 8 reti separate sugli stessi cavi.'),body)};
+}},
+
+mac:{t:'Tabella MAC',i:'mac',make(){
+ const tb=h('tbody'),q=h('input',{type:'search',placeholder:'Cerca MAC, porta o VLAN',oninput:()=>draw()}),count=h('span',{class:'tag'});
+ let rows=[];
+ function draw(){
+  const f=q.value.toLowerCase();
+  const out=rows.map(e=>({e,port:e.p?pname(e.p-1):'gestione dello switch'})).filter(x=>!f||(x.e.m+' '+x.port+' '+x.e.p+' '+x.e.v).toLowerCase().includes(f));
+  count.textContent=out.length+' indirizzi';
+  tb.replaceChildren(...out.map(x=>h('tr',null,h('td',null,h('code',null,x.e.m)),h('td',{class:'l'},x.e.p?x.e.p+' · '+x.port:x.port),h('td',null,x.e.v||1))));
+ }
+ const load=()=>{count.textContent='lettura…';api('/api/mac').then(m=>{rows=m.sort((a,b)=>a.p-b.p||a.m.localeCompare(b.m));draw()}).catch(()=>toast('Lettura non riuscita'))};
+ load();
+ return {el:h('div',null,head('Tabella MAC','Quali dispositivi lo switch vede, e su quale porta.'),
+   h('div',{class:'card'},h('h2',null,h('span',{class:'row'},q,count),h('span',{class:'row'},h('button',{onclick:load},'Aggiorna'),h('button',{class:'bad',onclick:()=>post('/api/flush').then(load)},'Svuota'))),
+    table(['Indirizzo MAC',['Porta','l'],'VLAN'],tb)))};
+}},
+
+mirror:{t:'Mirroring',i:'mirror',cfg:1,make(C){
+ const m=C.mir,chip=i=>S.ports[i].chip;
+ const dst=select([[0,'Spento'],...S.ports.map((p,i)=>[i+1,(i+1)+' · '+pname(i)])],m.dst,{onchange:()=>draw()});
+ const dir=select([[3,'Ricevuto e trasmesso'],[1,'Solo ricevuto'],[2,'Solo trasmesso']],m.dir||3);
+ const boxes=S.ports.map((p,i)=>h('input',{type:'checkbox',checked:!!(m.src>>i&1)}));
+ const src=h('div',{class:'row'});
+ function draw(){
+  const d=+dst.value-1;
+  src.replaceChildren(...boxes.map((b,i)=>{const ok=d>=0&&i!==d&&chip(i)===chip(d);b.disabled=!ok;if(!ok)b.checked=false;return h('label',{class:'tag',style:ok?'':'opacity:.4'},b,' '+(i+1)+' · '+pname(i))}));
+ }
+ draw();
+ return {el:h('div',null,head('Mirroring','Copia il traffico di una o più porte su un’altra, per analizzarlo con un PC.'),
+   h('div',{class:'card'},h('div',{class:'form'},h('label',null,'Porta che riceve la copia',dst),h('label',null,'Traffico',dir)),h('h2',null,'Porte osservate'),src,
+    h('p',{class:'note'},'Le porte osservate devono stare sullo stesso chip della porta che riceve la copia.'),
+    h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'pri',onclick:()=>post('/api/mirror','dst='+dst.value+'&dir='+dir.value+'&src='+boxes.reduce((s,b,i)=>s|(b.checked?1<<i:0),0)).then(t=>{if(t==='ok')toast('Salvato')})},'Applica'))))};
+}},
+
+iso:{t:'Isolamento',i:'iso',cfg:1,make(C){
+ const block=C.iso.slice();
+ const groups=[0,1].map(c=>S.ports.map((p,i)=>i).filter(i=>S.ports[i].chip===c)).filter(g=>g.length);
+ return {el:h('div',null,head('Isolamento porte','Scegli quali porte possono parlarsi. La spunta vuol dire “può inviare a”.'),
+   h('div',{class:'cols'},groups.map((g,n)=>h('div',{class:'card'},h('h2',null,'Gruppo '+(n+1)),
+    table(['da \\ a',...g.map(i=>[i+1,'c'])],h('tbody',null,g.map(i=>h('tr',null,h('td',null,(i+1)+' · '+pname(i)),g.map(j=>h('td',{class:'c'},i===j?'·':h('input',{type:'checkbox',checked:!(block[i]>>j&1),'aria-label':'da '+(i+1)+' a '+(j+1),onchange:e=>{if(e.target.checked)block[i]&=~(1<<j);else block[i]|=1<<j}})))))))))),
+   h('p',{class:'note'},'Vale tra porte dello stesso gruppo (stesso chip). Per separare porte di gruppi diversi usa le VLAN.'),
+   h('button',{class:'pri',onclick:()=>post('/api/iso','m='+block.map(x=>x.toString(16)).join(',')).then(t=>{if(t==='ok')toast('Salvato')})},'Applica'))};
+}},
+
+band:{t:'Banda e tempeste',i:'band',cfg:1,make(C){
+ const num=v=>h('input',{type:'number',min:0,max:1000,value:v});
+ const inp=C.in.map(num),out=C.out.map(num),storm=C.storm.map(num);
+ const all=a=>a.map(x=>Math.min(1000,Math.max(0,x.value|0))).join(',');
+ const saved=t=>{if(t==='ok')toast('Salvato')};
+ return {el:h('div',null,head('Banda e tempeste','Limiti di velocità per porta e protezione dal traffico di inondazione. 0 = nessun limite.'),
+   h('div',{class:'card'},h('h2',null,'Limiti per porta (Mb/s)'),table(['Porta',['Nome','l'],'In ingresso','In uscita'],h('tbody',null,S.ports.map((p,i)=>h('tr',null,h('td',null,i+1),h('td',{class:'l'},pname(i)),h('td',null,inp[i]),h('td',null,out[i]))))),
+    h('p',{class:'note'},'Attenzione a limitare troppo la porta da cui stai gestendo lo switch.'),h('button',{class:'pri',onclick:()=>post('/api/rate','in='+all(inp)+'&out='+all(out)).then(saved)},'Applica i limiti')),
+   h('div',{class:'card'},h('h2',null,'Controllo delle tempeste (Mb/s per porta)'),h('div',{class:'form'},h('label',null,'Broadcast',storm[0]),h('label',null,'Multicast',storm[1]),h('label',null,'Destinazione sconosciuta',storm[2])),
+    h('button',{class:'pri',onclick:()=>post('/api/storm','v='+all(storm)).then(saved)},'Applica')))};
+}},
+
+eee:{t:'Risparmio EEE',i:'leaf',cfg:1,make(C){
+ let m=C.eee;const box=h('div',{class:'ports8'});
+ const send=v=>{m=v;draw();post('/api/eee','m='+m)};
+ function draw(){box.replaceChildren(...S.ports.map((p,i)=>h('div',{class:'pcard'},h('header',null,h('b',null,(i+1)+' · '+pname(i)),toggle(m>>i&1,()=>send(m^(1<<i)),'EEE porta '+(i+1))),h('div',{style:'margin-top:8px'},linkTag(p)))))}
+ draw();
+ return {el:h('div',null,head('Risparmio energetico (802.3az)','Il collegamento si mette a riposo quando non passa traffico. Con alcuni dispositivi può dare instabilità.'),
+   h('div',{class:'row',style:'margin-bottom:14px'},h('button',{onclick:()=>send(1023)},'Attiva su tutte'),h('button',{onclick:()=>send(0)},'Disattiva su tutte')),box)};
+}},
+
+unifi:{t:'UniFi',i:'cloud',make(){
+ const c=S.c,on=select([[0,'Spento'],[1,'Acceso']],c.unifi),ip=h('input',{value:c.ctrl}),port=h('input',{type:'number',value:c.cport}),st=h('div',{class:'grid'});
+ const k=[kpi('Stato'),kpi('Inform riusciti'),kpi('Errori'),kpi('Ultima risposta HTTP')];st.append(...k.map(x=>x.e));
+ return {el:h('div',null,head('UniFi','Lo switch si presenta a un controller UniFi come un US8P150.'),st,
+   h('div',{class:'card'},h('h2',null,'Controller'),h('div',{class:'form'},h('label',null,'Agente UniFi',on),h('label',null,'Indirizzo del controller (0.0.0.0 = gateway)',ip),h('label',null,'Porta inform',port)),
+    h('div',{class:'row'},h('button',{class:'pri',onclick:()=>post('/api/settings','unifi='+on.value+'&ctrl='+ip.value+'&cport='+(+port.value))},'Salva'),h('button',{onclick:reboot},'Riavvia per applicare'),
+     h('button',{class:'bad',onclick:()=>{if(confirm('Rimuovere l’adozione?'))post('/api/forget')}},'Rimuovi adozione')),
+    h('p',{class:'note'},'Dal controller funzionano: porte accese e spente, PoE, nomi, riavvio del dispositivo alimentato. Le VLAN del controller non vengono applicate.'))),
+  update(){
+   k[0].set(!S.c.unifi?'spento':S.u.ad?'adottato':'in attesa');
+   k[1].set(S.u.ok);k[2].set(S.u.fail);k[3].set(S.u.http||'–');
+  }};
+}},
+
+system:{t:'Sistema',i:'gear',cfg:1,make(C){
+ const c=S.c,f={dhcp:select([[1,'Automatico (DHCP)'],[0,'Indirizzo fisso']],c.dhcp),ip:h('input',{value:c.ip}),mask:h('input',{value:c.mask}),gw:h('input',{value:c.gw})};
+ const uplink=select(S.ports.map((p,i)=>[i+1,(i+1)+' · '+pname(i)]),c.uplink);
+ const p1=h('input',{type:'password',autocomplete:'new-password'}),p2=h('input',{type:'password',autocomplete:'new-password'});
+ const swp=v=>select([[255,'Automatico'],...[5,6,7].map(n=>[n,'porta '+n+' del chip'])],v);
+ const l0=swp(C.set[0]),l1=swp(C.set[1]),cpu=select([[255,'Automatico'],...[0,1].flatMap(ch=>[5,6,7].map(n=>[ch*16+n,'chip '+ch+', porta '+n]))],C.set[2]);
+ const found=C.int.map((x,i)=>'chip '+i+': collegamento '+(x.link<0?'non trovato':'porta '+x.link)+(x.cpu<0?'':', processore porta '+x.cpu)).join(' · ');
+ const map=S.ports.map(p=>({chip:select([[0,'0'],[1,'1']],p.chip),sp:select([0,1,2,3,4].map(n=>[n,n]),p.sp)}));
+ async function saveMap(){
+  const used=new Set(map.map(m=>m.chip.value+':'+m.sp.value));
+  if(used.size<10)return toast('Due porte indicano la stessa presa del chip');
+  for(let i=0;i<10;i++)if(map[i].chip.value!=S.ports[i].chip||map[i].sp.value!=S.ports[i].sp)await post('/api/map?p='+(i+1)+'&chip='+map[i].chip.value+'&port='+map[i].sp.value,'',1);
+  toast('Mappa salvata');
+ }
+ return {el:h('div',null,head('Sistema','Indirizzo di manutenzione, accesso e messa a punto.'),
+   h('div',{class:'cols'},
+    h('div',{class:'card'},h('h2',null,'Rete di manutenzione'),h('div',{class:'form'},h('label',null,'Modo',f.dhcp),h('label',null,'Indirizzo IP',f.ip),h('label',null,'Maschera',f.mask),h('label',null,'Gateway',f.gw),h('label',null,'Porta di uplink',uplink)),
+     h('button',{class:'pri',onclick:()=>post('/api/settings',Object.entries(f).map(([k,e])=>k+'='+e.value).join('&')+'&uplink='+uplink.value)},'Salva'),
+     h('p',{class:'note'},'La rete cambia al prossimo riavvio. Con il DHCP, se nessuno risponde entro 30 secondi lo switch usa l’indirizzo fisso scritto qui.')),
+    h('div',{class:'card'},h('h2',null,'Password'),h('div',{class:'form'},h('label',null,'Nuova password (6–23 caratteri, senza spazi)',p1),h('label',null,'Ripetila',p2)),
+     h('button',{class:'pri',onclick:()=>changePassword(p1.value,p2.value,toast)},'Cambia password'),
+     h('p',{class:'note'},'Vale anche sulla seriale. La password non viaggia in rete, ma il collegamento non è cifrato: tieni la pagina sulla VLAN di gestione.'))),
+   h('div',{class:'card'},h('h2',null,'Collegamenti interni'),h('p',{class:'note',style:'margin:0 0 12px'},'Rilevati: '+found+'. Servono solo per le VLAN.'),
+    h('div',{class:'form'},h('label',null,'Collegamento tra i chip, sul chip 0',l0),h('label',null,'Collegamento tra i chip, sul chip 1',l1),h('label',null,'Processore di gestione',cpu)),
+    h('button',{onclick:()=>post('/api/internal','v='+l0.value+','+l1.value+','+cpu.value).then(()=>go('system'))},'Salva')),
+   h('div',{class:'card'},h('h2',null,'Mappa delle porte'),h('p',{class:'note',style:'margin:0 0 12px'},'Se collegando un cavo si accende la porta sbagliata sul cruscotto, correggi qui.'),
+    table(['Porta frontale','Chip','Presa del chip'],h('tbody',null,map.map((m,i)=>h('tr',null,h('td',null,i<8?i+1:'UP'+(i-7)),h('td',null,m.chip),h('td',null,m.sp))))),h('button',{onclick:saveMap},'Salva mappa')),
+   moduleCard(),
+   h('div',{class:'card'},h('h2',null,'Riavvio e ripristino'),h('div',{class:'row'},h('button',{onclick:reboot},icon('cycle'),'Riavvia la gestione'),
+     h('button',{class:'bad',onclick:()=>{if(confirm('Cancellare tutte le impostazioni? Password e indirizzo tornano quelli iniziali.'))post('/api/defaults')}},'Impostazioni di fabbrica')),
+    h('p',{class:'note'},'Il riavvio riguarda solo il chip di gestione: il traffico e il PoE non si interrompono.')))};
+}},
+
+update:{t:'Aggiornamento',i:'up',make(){
+ const file=h('input',{type:'file',accept:'.bin'}),bar=h('u',{style:'width:0'}),msg=h('p',{class:'note'}),btn=h('button',{class:'pri',onclick:send},'Carica e installa');
+ async function send(){
+  const f=file.files[0];
+  if(!f)return toast('Scegli il file gps208.bin');
+  const data=new Uint8Array(await f.arrayBuffer());
+  if(data.length>0x1EA00||!String.fromCharCode(...data.slice(0,512)).includes('GPS208V6'))return toast('Non è un firmware GPS208');
+  if(!confirm('Installare il nuovo firmware? Non togliere alimentazione finché la pagina non torna.'))return;
+  let c=~0;for(const b of data){c^=b;for(let k=0;k<8;k++)c=c>>>1^(0xEDB88320&-(c&1))}
+  c=(~c>>>0).toString(16);
+  busy=true;btn.disabled=true;msg.textContent='Trasferimento…';
+  const stop=t=>{busy=false;btn.disabled=false;msg.textContent=t};
+  let ok;
+  try{ok=await api('/api/fwstart',{method:'POST'})}catch(e){return stop('Lo switch non ha risposto')}
+  if(ok!=='ok')return stop(ok);
+  const path='/api/fw?crc='+c,x=new XMLHttpRequest();
+  x.open('POST',path);x.setRequestHeader('Authorization',sign('POST',path,data,auth.used));
+  x.upload.onprogress=e=>bar.style.width=e.loaded/e.total*100+'%';
+  x.onerror=()=>{busy=false;btn.disabled=false;msg.textContent='Trasferimento interrotto: il firmware attuale è rimasto al suo posto.'};
+  x.onload=async()=>{
+   if(x.responseText!=='ok'){busy=false;btn.disabled=false;msg.textContent=x.responseText;return}
+   msg.textContent='File controllato. Installazione e riavvio in corso…';
+   await wait(8000);
+   for(let n=0;n<20;n++){try{S=await api('/api/status');msg.textContent='Fatto: ora è installata la versione '+S.fw+'.';busy=false;btn.disabled=false;return}catch(e){await wait(2000)}}
+   busy=false;msg.textContent='Lo switch non è tornato: controlla l’indirizzo, o usa la seriale.';
+  };
+  x.send(data);
+ }
+ return {el:h('div',null,head('Aggiornamento firmware','Versione installata: '+S.fw),
+   h('div',{class:'card'},h('div',{class:'row'},file,btn),h('div',{class:'bar',style:'margin-top:14px'},bar),msg,
+    h('p',{class:'note'},'Il nuovo programma viene prima caricato e controllato, poi copiato al posto di quello attuale. Se manca la corrente durante la copia, viene rifatta alla riaccensione.')))};
+}}
+};
+
+/* ---- features set with the commands of the serial console ---- */
+const ERR=[['group takes','Un gruppo prende le prime quattro porte di uno stesso chip, non l’uplink'],['two ports','Servono almeno due porte'],['drop everything','Così scarteresti tutto il traffico dall’uplink'],['cannot share','Condizioni MAC e IP vanno in regole diverse'],['not on the uplink','Non sull’uplink, e una porta alla volta'],['bad condition','Una condizione non è scritta bene'],['not answer','Lo switch non risponde']];
+const italian=s=>(ERR.find(e=>s.includes(e[0]))||[0,s.replace(/^error: /,'')])[1];
+/* runs the commands and keeps the result; true if all went well */
+async function cmd(...lines){
+ for(const l of lines){
+  const t=await post('/api/cmd',l,1);
+  if(!/^(ok|note|testing)/.test(t)){if(t)toast(italian(t.split('\n').find(x=>x.startsWith('error'))||t));return false}
+ }
+ return true;
+}
+const keep=async(...lines)=>{const good=await cmd(...lines);if(good&&await cmd2('save'))toast('Salvato');return good};
+const cmd2=async l=>(await post('/api/cmd',l,1)).startsWith('saved');
+const mask=s=>{let m=0;if(s==='all')return 1023;for(const x of s.split(',')){const [a,b]=x.split('-').map(Number);for(let i=a;i<=(b||a);i++)if(i)m|=1<<i-1}return m};
+const plist=m=>[...Array(10).keys()].filter(i=>m>>i&1).map(i=>i+1).join(',');
+async function features(){
+ const F={loop:'off',jumbo:'default',igmp:'off',on:0,off:0,qos:['off'],prio:Array(10).fill(0),lag:[],acl:{},seen:0,blocked:0,lacp:0,cable:''};
+ for(const l of (await api('/api/feat',{raw:1})).split(/\r?\n/)){
+  const w=l.split(' ');
+  if(w[0]==='loop'||w[0]==='jumbo'||w[0]==='igmp')F[w[0]]=w[1];
+  else if(w[0]==='flow')F[w[2]]=mask(w[1]);
+  else if(w[0]==='qos')F.qos=w.slice(1);
+  else if(w[0]==='prio')S.ports.forEach((p,i)=>{if(mask(w[1])>>i&1)F.prio[i]=+w[2]});
+  else if(w[0]==='lag'&&w[1]!=='off')F.lag.push({m:mask(w[1]),mode:w[2]});
+  else if(w[0]==='acl'&&w[1]!=='clear')F.acl[w[1]]=w.slice(2).join(' ');
+  else if(l.startsWith('# loop')){F.seen=w[3]==='none'?0:mask(w[3]);F.blocked=w[5]==='none'?0:mask(w[5]);F.between=l.includes('between')}
+  else if(l.startsWith('# lacp'))F.lacp=w[3]==='none'?0:mask(w[3]);
+  else if(l.startsWith('# cable'))F.cable=l.slice(2);
+ }
+ return F;
+}
+const checks=m=>S.ports.map((p,i)=>h('input',{type:'checkbox',checked:!!(m>>i&1)}));
+const boxed=b=>h('div',{class:'row'},b.map((x,i)=>h('label',{class:'tag'},x,' '+(i+1)+' · '+pname(i))));
+const picked=b=>b.reduce((s,x,i)=>s|(x.checked?1<<i:0),0);
+const card=(title,...kids)=>h('div',{class:'card'},h('h2',null,title),kids);
+
+SCREENS.links={t:'Collegamenti',i:'port',feat:1,make(F){
+ const loop=select([['off','Spento'],['report','Avvisa soltanto'],['block','Spegni la porta per 5 minuti']],F.loop);
+ const jumbo=select([['default','Come parte il chip'],['off','Spenti (1536 byte)'],['on','Accesi (9216 byte)']],F.jumbo);
+ const igmp=select([['off','Spento'],['on','Acceso']],F.igmp);
+ const flow=S.ports.map((p,i)=>select([['default','Predefinito'],['on','Acceso'],['off','Spento']],F.on>>i&1?'on':F.off>>i&1?'off':'default'));
+ async function saveFlow(){
+  const by={default:0,on:0,off:0};flow.forEach((s,i)=>{const was=F.on>>i&1?'on':F.off>>i&1?'off':'default';if(s.value!==was)by[s.value]|=1<<i});
+  await keep(...Object.entries(by).filter(e=>e[1]).map(([v,m])=>'flow '+plist(m)+' '+v));
+ }
+ const groups=[0,1].map(c=>{
+  const g=F.lag.find(x=>x.m&S.ports.reduce((s,p,i)=>s|(p.chip===c?1<<i:0),0))||{m:0,mode:'off'};
+  const can=S.ports.map((p,i)=>i).filter(i=>S.ports[i].chip===c&&S.ports[i].sp<4&&i+1!==S.c.uplink);
+  const b=can.map(i=>h('input',{type:'checkbox',checked:!!(g.m>>i&1)}));
+  const mode=select([['off','Spenta'],['static','Statica'],['lacp','LACP attivo'],['passive','LACP passivo']],g.mode);
+  const apply=()=>{const m=b.reduce((s,x,n)=>s|(x.checked?1<<can[n]:0),0);keep(...(mode.value==='off'?g.m?['lag off '+plist(g.m)]:[]:['lag '+(plist(m)||'none')+' '+mode.value])).then(()=>go('links'))};
+  return h('div',null,h('p',{class:'note'},'Gruppo del chip '+c),h('div',{class:'row'},b.map((x,n)=>h('label',{class:'tag'},x,' '+(can[n]+1)+' · '+pname(can[n]),F.lacp>>can[n]&1?' ✓':'')),mode,h('button',{class:'pri',onclick:apply},'Applica')));
+ });
+ const where=(F.seen?'Anello visto sulle porte '+plist(F.seen)+'. ':'')+(F.blocked?'Porte spente: '+plist(F.blocked)+'. ':'')+(F.between?'Anello tra i due chip.':'');
+ return {el:h('div',null,head('Collegamenti','Protezione dagli anelli, aggregazione, trame grandi, controllo di flusso e multicast.'),
+  h('div',{class:'cols'},
+   card('Rilevamento anelli',h('div',{class:'form'},h('label',null,'Se un cavo richiude la rete su sé stessa',loop)),h('button',{class:'pri',onclick:()=>keep('loop '+loop.value)},'Salva'),h('p',{class:'note'},where||'Nessun anello rilevato.')),
+   card('Trame grandi e multicast',h('div',{class:'form'},h('label',null,'Jumbo frame',jumbo),h('label',null,'IGMP/MLD snooping',igmp)),h('button',{class:'pri',onclick:()=>keep('jumbo '+jumbo.value,'igmp '+igmp.value)},'Salva'))),
+  card('Aggregazione di porte',groups,h('p',{class:'note'},'Da due a quattro porte dello stesso chip. Con LACP la spunta ✓ indica le porte unite in questo momento. Configura l’altro apparato prima di collegare il secondo cavo.')),
+  card('Controllo di flusso',h('div',{class:'form'},flow.map((s,i)=>h('label',null,(i+1)+' · '+pname(i),s))),h('button',{class:'pri',onclick:saveFlow},'Applica')))};
+}};
+
+SCREENS.qos={t:'QoS',i:'chart',feat:1,make(F){
+ const mode=select([['off','Spento'],['strict','Priorità stretta'],['weighted','A pesi (1-2-4-8)']],F.qos[0]);
+ const dot=h('input',{type:'checkbox',checked:F.qos.includes('dot1p')}),dscp=h('input',{type:'checkbox',checked:F.qos.includes('dscp')});
+ const prio=F.prio.map(v=>select([0,1,2,3,4,5,6,7].map(n=>[n,n]),v));
+ const apply=()=>keep('qos '+mode.value+(mode.value==='off'?'':(dot.checked?' dot1p':'')+(dscp.checked?' dscp':'')),...prio.map((s,i)=>+s.value!==F.prio[i]?'prio '+(i+1)+' '+s.value:null).filter(Boolean));
+ return {el:h('div',null,head('Qualità del servizio','Quattro code per porta: chi ha priorità più alta passa prima.'),
+  card('Code',h('div',{class:'form'},h('label',null,'Modo',mode)),h('div',{class:'row'},h('label',{class:'tag'},dot,' Rispetta la priorità 802.1p'),h('label',{class:'tag'},dscp,' Rispetta il DSCP'))),
+  card('Priorità di quello che entra (0 = normale, 7 = massima)',h('div',{class:'form'},prio.map((s,i)=>h('label',null,(i+1)+' · '+pname(i),s))),h('button',{class:'pri',onclick:apply},'Applica'),
+   h('p',{class:'note'},'La priorità di porta vale tra porte dello stesso chip; per attraversare i due chip servono i tag 802.1p o il DSCP.')))};
+}};
+
+SCREENS.acl={t:'Regole ACL',i:'mac',feat:1,make(F){
+ const act=select([['drop','Scarta'],['permit','Lascia passare'],['prio','Dai priorità']],'drop'),pr=select([1,2,3,4,5,6,7].map(n=>[n,n]),5),ports=checks(0);
+ const keys=[['smac','MAC sorgente'],['dmac','MAC destinazione'],['type','EtherType (es. 0806)'],['vlan','VLAN (solo trame con tag)'],['sip','IP sorgente (/prefisso)'],['dip','IP destinazione (/prefisso)'],['proto','Protocollo (tcp, udp, icmp)'],['dport','Porta di destinazione']];
+ const f=keys.map(()=>h('input'));
+ const free=[1,2,3,4,5,6,7,8].find(n=>!F.acl[n]);
+ function add(){
+  const m=picked(ports);
+  if(!free)return toast('Le otto regole sono tutte usate');
+  if(!m)return toast('Scegli le porte');
+  keep('acl '+free+' '+act.value+(act.value==='prio'?' '+pr.value:'')+' ports '+plist(m)+keys.map(([k],i)=>f[i].value.trim()?' '+k+' '+f[i].value.trim().replace(/\s/g,''):'').join('')).then(good=>good&&go('acl'));
+ }
+ return {el:h('div',null,head('Regole ACL','Filtri sul traffico in ingresso. Vale la prima regola che corrisponde; la gestione dello switch resta sempre raggiungibile.'),
+  card('Regole',Object.keys(F.acl).length?table(['#',['Regola','l'],''],h('tbody',null,Object.entries(F.acl).map(([n,r])=>h('tr',null,h('td',null,n),h('td',{class:'l'},r),h('td',null,h('button',{class:'bad',onclick:()=>keep('acl '+n+' off').then(()=>go('acl'))},'Elimina')))))):h('p',{class:'note'},'Nessuna regola.')),
+  card('Nuova regola',h('div',{class:'form'},h('label',null,'Azione',act),h('label',null,'Priorità (se la dai)',pr)),boxed(ports),h('div',{class:'form',style:'margin-top:12px'},keys.map(([k,l],i)=>h('label',null,l,f[i]))),
+   h('button',{class:'pri',onclick:add},'Aggiungi'),h('p',{class:'note'},'Lascia vuoto ciò che non conta. MAC ed EtherType non si mescolano con IP e porte.')))};
+}};
+
+SCREENS.cable={t:'Test cavo',i:'cycle',feat:1,make(F){
+ const out=h('div');
+ const WORD={ok:'integra',open:'interrotta',short:'in corto',mismatch:'impedenza errata','?':'non chiara'};
+ function show(line){
+  const w=line.split(' ');
+  if(!line)out.replaceChildren(h('p',{class:'note'},'Scegli una porta.'));
+  else if(w[2]!=='done')out.replaceChildren(h('p',{class:'note'},'Porta '+w[1]+': '+(w[2]==='failed'?'prova non riuscita.':'prova in corso…')));
+  else out.replaceChildren(h('p',null,'Porta '+w[1]),table(['Coppia',['Stato','l'],'Lunghezza'],h('tbody',null,w.slice(3).map(x=>{const [c,s,m]=x.split(':');return h('tr',null,h('td',null,c),h('td',{class:'l'},WORD[s]||s),h('td',null,m))}))));
+ }
+ async function test(n){
+  if(!await cmd('cable '+n))return;
+  show('cable '+n+' testing');
+  for(let k=0;k<6;k++){await wait(2000);const G=await features();show(G.cable);if(!G.cable.includes('testing'))break}
+ }
+ show(F.cable);
+ return {el:h('div',null,head('Test del cavo','Cerca interruzioni e cortocircuiti. Il collegamento della porta cade per qualche secondo.'),
+  card('Porta',h('div',{class:'row'},S.ports.map((p,i)=>h('button',{disabled:i+1===S.c.uplink,onclick:()=>test(i+1)},(i+1)+' · '+pname(i))))),card('Risultato',out,h('p',{class:'note'},'La distanza è indicativa. Le letture non sono ancora state confrontate con un cavo vero.')))};
+}};
+
+function moduleCard(){
+ const tb=h('tbody');
+ post('/api/cmd','modules',1).then(t=>tb.replaceChildren(...t.trim().split(/\r?\n/).map(l=>{const [n,v,s]=l.split(/ +/);return h('tr',null,h('td',null,n),h('td',null,v),h('td',null,h('span',{class:'tag'+(s==='on'?' ok':'')},s==='on'?'in uso':'spento')))})));
+ return card('Moduli',table(['Modulo','Versione','Stato'],tb));
+}
+
+/* one password for this page and the serial console */
+async function changePassword(a,b,say){
+ if(a!==b)return say('Le due password sono diverse');
+ if(!/^[!-~]{6,23}$/.test(a))return say('Da 6 a 23 caratteri, senza spazi né lettere accentate');
+ const salt=crypto.getRandomValues(new Uint8Array(8)),key=derive(salt,'admin:'+a);
+ const body=count=>'s='+hex(salt)+'&k='+hex(hmac(unhex(auth.k),enc('pw\n'+auth.n+'\n'+count+'\n')).map((x,i)=>x^key[i]));
+ let t;
+ try{t=await api('/api/password',{method:'POST',body})}catch(e){return say('Lo switch non ha risposto')}
+ if(t!=='password cambiata')return say(t);
+ toast('Password cambiata');
+ auth.k=hex(key);save();
+ await start();
+}
+async function confirmVlan(){
+ if(await post('/api/confirm')!=='ok')return;
+ for(const [id,n] of SCREENS.vlan.names||[])await post('/api/vname?id='+id,'name='+encodeURIComponent(n),1);
+ toast('VLAN salvate');go(route);
+}
+function reboot(){if(confirm('Riavviare il chip di gestione? Il traffico non si interrompe.'))post('/api/reboot')}
+
+/* ---- navigation ---- */
+let route='dash';
+const MENU=[['Monitor',['dash','poe','ports','stats','mac','cable']],['Rete',['vlan','links','qos','acl','mirror','iso','band','eee']],['Gestione',['unifi','system','update']]];
+function nav(){
+ $('nav').replaceChildren(h('div',{class:'brand'},h('span',{class:'logo'},icon('bolt')),h('div',null,'GPS208',h('small',null,'switch PoE 8+2'))),
+  ...MENU.flatMap(([title,ids])=>[h('div',{class:'sec'},title),...ids.map(id=>h('a',{href:'#'+id,class:id===route?'on':null},icon(SCREENS[id].i),SCREENS[id].t))]),
+  h('div',{class:'foot'},h('button',{class:'ic',title:'Tema chiaro o scuro',onclick:theme},icon('theme')),h('button',{class:'ic',title:'Esci',onclick:logout},icon('out'))));
+}
+let seq=0;
+async function go(id){
+ if(!SCREENS[id])id='dash';
+ route=id;const me=++seq;
+ if(location.hash!=='#'+id)history.replaceState(0,'','#'+id);
+ nav();
+ let C;
+ if(SCREENS[id].cfg||SCREENS[id].feat){
+  view=null;$('view').replaceChildren(h('p',{class:'sub'},'Lettura…'));
+  try{C=SCREENS[id].feat?await features():await api('/api/cfg')}catch(e){if(me===seq)$('view').replaceChildren(h('p',{class:'sub'},'Lettura non riuscita.'));return}
+ }
+ if(me!==seq)return;
+ view=SCREENS[id].make(C);
+ $('view').replaceChildren(view.el);
+ if(view.update)view.update();
+}
+window.onhashchange=()=>{if(S&&!S.defpass)go(location.hash.slice(1))};
+
+/* ---- theme and login ---- */
+function setTheme(t){document.documentElement.dataset.theme=t}
+function theme(){const t=document.documentElement.dataset.theme==='dark'?'light':'dark';localStorage.setItem('gps208-theme',t);setTheme(t)}
+setTheme(localStorage.getItem('gps208-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+function logout(why){auth=null;sessionStorage.removeItem('gps208');S=null;view=null;clearTimeout(timer);$('app').hidden=true;$('first').hidden=true;$('login').hidden=false;if(typeof why==='string')$('loginmsg').textContent=why}
+async function login(user,pass){
+ let g;
+ $('loginmsg').textContent='Accesso…';
+ try{g=await hello()}catch(e){return logout('Lo switch non risponde.')}
+ if(g.wait)return logout('Troppi tentativi: riprova tra '+g.wait+' secondi.');
+ auth={k:hex(derive(unhex(g.s),user+':'+pass)),c:0};
+ adopt(g);
+ return start();
+}
+async function start(){
+ if(!auth){logout();return}
+ try{S=await api('/api/status')}catch(e){
+  if(e.message==='401')$('loginmsg').textContent='Utente o password errati.';
+  else if(e.message!=='429')logout('Lo switch non risponde.');
+  return;
+ }
+ $('login').hidden=true;$('loginmsg').textContent='';
+ /* with the factory password the switch accepts nothing but a new one */
+ clearTimeout(timer);$('first').hidden=!S.defpass;$('app').hidden=!!S.defpass;
+ if(S.defpass){$('first').querySelector('input').focus();return}
+ measure();alerts();await go(location.hash.slice(1)||'dash');loop();
+}
+document.querySelector('#login form').onsubmit=e=>{e.preventDefault();const f=e.target;login(f.user.value,f.pass.value);f.pass.value=''};
+document.querySelector('#first form').onsubmit=e=>{e.preventDefault();const f=e.target;changePassword(f.p1.value,f.p2.value,t=>$('firstmsg').textContent=t)};
+document.querySelectorAll('[data-i]').forEach(x=>x.append(icon('bolt')));
+start();
+</script>
+</html>

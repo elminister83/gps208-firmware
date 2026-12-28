@@ -1,0 +1,20 @@
+# third party tools: download them again, see README
+tools/gcc/
+tools/dl/
+tools/evt/
+
+# build output
+firmware/build/
+__pycache__/
+
+# data read from a real unit: factory memory (identity, keys), logs, photos
+*.bin
+*.hex
+*.log
+*.png
+*.jpg
+*.zip
+foto/
+
+# local editor and assistant settings
+.claude/
