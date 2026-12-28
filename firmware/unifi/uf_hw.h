@@ -28,6 +28,7 @@ void uh_telemetry(void) UF_BANKED;
 uint8_t uh_uplink(void) UF_BANKED;
 /* Programs uf_plan into the switch. Returns 0 or a UF_AE_* error */
 uint8_t uh_apply(void) UF_BANKED;
+void uh_set_name(UF_X const char * UF_X name, uint8_t len) UF_BANKED;
 
 /* Transport: open a TCP connection; results come back through uf_agent_* */
 uint8_t uh_tcp_open(UF_X const uint8_t * UF_X ip, UF_X uint16_t port) UF_BANKED;

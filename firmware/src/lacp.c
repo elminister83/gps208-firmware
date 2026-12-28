@@ -52,7 +52,7 @@ uint16_t lacp_up;           /* front ports carrying traffic in an LACP group */
 static uint8_t queue[NQUEUE][RXLEN];
 static volatile uint8_t q_head, q_tail;
 
-void l2_rx(const uint8_t *frame, uint16_t len)
+SEAM void l2_rx(const uint8_t *frame, uint16_t len)
 {
     uint8_t n = (uint8_t)((q_head + 1) % NQUEUE);
     uint16_t type = (uint16_t)(frame[12] << 8 | frame[13]);
@@ -295,7 +295,7 @@ static void transmit(void)
     }
 }
 
-void lacp_poll(void)
+SEAM void lacp_poll(void)
 {
     static uint32_t last;
     int c;

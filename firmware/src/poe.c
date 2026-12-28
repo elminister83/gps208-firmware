@@ -178,7 +178,7 @@ static void budget(void)
         }
 }
 
-void poe_poll(void)
+SEAM void poe_poll(void)
 {
     int i, c;
 

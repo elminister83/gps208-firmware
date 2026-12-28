@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define FW_VERSION  "0.7.0"
+#define FW_VERSION  "0.9.0"
 #define NPORTS      10      /* 8 PoE ports + 2 uplinks */
 #define NPOE        8
 
@@ -237,7 +237,15 @@ struct config {
     uint8_t lag_mode[2];    /* LAG_* */
     struct acl_rule acl[NACL];
     uint16_t mgmt_vid;      /* VLAN of the management processor, 0 = VLAN 1; only with vlan_on */
+    /* since 0.8.0 */
+    char host[20];          /* the switch's name: page, DHCP, UniFi */
+    /* since 0.9.0 */
+    uint8_t numbering[4];   /* a longer copy: its ports are numbered as on the case */
 };
+#define HOST_DEFAULT "GPS208"
+/* kept as a function of its own under -flto: the tests take hold of it by name */
+#define SEAM __attribute__((noinline, used))
+void host_set(const char *name);        /* cleaned; empty gives the default */
 extern struct config cfg;
 static inline int mgmt_vid(void) { return cfg.mgmt_vid ? cfg.mgmt_vid : 1; }
 

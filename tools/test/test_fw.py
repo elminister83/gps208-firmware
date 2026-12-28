@@ -13,13 +13,14 @@ import os
 import pathlib
 import sys
 import urllib.parse
+import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from fakeswitch import CPU, LINK, Switch
-from m0 import Fault, Machine, u16, u32, u64
+from m0 import RETURN, Fault, Machine, u16, u32, u64
 
 ELF = pathlib.Path(__file__).resolve().parents[2] / "firmware" / "build" / "gps208.elf"
 DEFAULT_KEY = bytes.fromhex("ba86f2bbe107c7c57eb5f2690775c712")
@@ -56,8 +57,15 @@ class Sim:
         m.stub("sw_port_enable", lambda m, p, on, *a: self.port_writes.append((p, on)) or 0)
         m.stub("mDelaymS", lambda m, *a: None)
         m.stub("mDelayuS", lambda m, *a: None)
-        m.stub("sys_reboot", lambda m, *a: self.log_add("<reboot>"))
+        m.stub("sys_reboot", self.reboot)
         m.call("config_load")
+        # the factory layout follows the GPS208 case; the checks below were written
+        # on a simpler one (ports 5..8 and uplink 2 on chip 1, uplink 1 on chip 0)
+        cfg = m.addr("cfg")
+        self.factory = (m.read(cfg + 32, 1)[0], m.read(cfg + 36, 10))
+        m.write(cfg + 32, bytes([9]))
+        m.write(cfg + 36, bytes.fromhex("00010203101112130414"))
+        m.call("config_save")     # so that reloading the settings keeps it
         net = m.addr("net")
         m.write(net, MAC + bytes([192, 168, 1, 50, 255, 255, 255, 0, 192, 168, 1, 1, 1, 1, 1]))
 
@@ -113,6 +121,11 @@ class Sim:
             big = 98765432109876 + i
             rec += u64(big) + u64(big) + u64(4000000000 + i) + u64(4000000000 + i) + u32(123456) + u32(654321)
             self.m.write(base + 48 * i, rec)
+
+    def reboot(self, m, *a):
+        """a restart never comes back, and the compiler knows it: the call under test ends here"""
+        self.log_add("<reboot>")
+        m.r[14] = RETURN | 1
 
     def peer(self, ip, sock=1):
         """the address the next requests come from"""
@@ -223,7 +236,9 @@ def test_web(s):
     head, _ = s.http(request("/api/status", auth="admin:wrong"))
     check("wrong password: 401", "401" in head, head)
     head, body = s.http(request("/", auth=None))
-    page = (ELF.parents[1] / "web" / "index.html").read_bytes().replace(b"\r\n", b"\n")
+    sys.path.insert(0, str(ELF.parents[1]))
+    import build                                            # packs the page the same way
+    page = build.compact((ELF.parents[1] / "web" / "index.html").read_bytes().replace(b"\r\n", b"\n"))
     ok = "200" in head and "Content-Encoding: gzip" in head and gzip.decompress(body) == page
     check("page served whole, compressed", ok, f"{head!r} {len(body)}")
     s.set_ports()
@@ -251,6 +266,17 @@ def test_web(s):
     head, body = s.http(request("/api/status"))
     c = json.loads(body)["c"]
     check("settings read back from flash", c["ip"] == "10.1.2.3" and c["limit"] == 120 and c["ctrl"] == "192.168.1.9", c)
+    def now():
+        return json.loads(s.http(request("/api/status"))[1])
+
+    check("status gives netmask and gateway in use", now()["mask"] == "255.255.255.0" and now()["gw"] == "192.168.1.1", now())
+    s.http(request("/api/settings", post=True, body="host=Sala+rack%21"))
+    check("switch name from the web, made a host name", now()["host"] == "Sala-rack-", now()["host"])
+    s.http(request("/api/settings", post=True, body="limit=120"))
+    s.m.call("config_load")
+    check("the name is kept", now()["host"] == "Sala-rack-", now()["host"])
+    s.http(request("/api/settings", post=True, body="host="))
+    check("an empty name is the default", now()["host"] == "GPS208", now()["host"])
     head, body = s.http(request("/api/settings", post=True, body="ip=10.1.999.3"))
     check("bad address refused", b"invalid" in body, body)
     head, body = s.http(request("/api/name?p=1", post=True, body="name=Cam%22%3C+ingresso"))
@@ -296,12 +322,12 @@ def test_password(s):
     check("web password: good on serial", console(s, "Dal&web%1").endswith("> "), repr(s.log))
 
     # changing it must not save what is only being tried
-    console(s, "limit 77")
+    console(s, "host Prova")
     console(s, "password unaltra1")
     s.m.call("config_load")
-    console(s, "show config")
-    check("unsaved settings stay unsaved", "limit 0" in s.log, s.log[:300])
-    check("password survives a reload", "200" in web("/api/status", auth="admin:unaltra1")[0])
+    head, body = web("/api/status", auth="admin:unaltra1")
+    check("unsaved settings stay unsaved", json.loads(body)["host"] == "GPS208", body[:200])
+    check("password survives a reload", "200" in head)
 
     s.at(700_000)
     out = console(s, "status")
@@ -633,81 +659,39 @@ def login(s, password=PASS):
 
 
 def test_serial(s):
-    print("serial configuration")
-
-    def unit(sim):
-        sw = Switch(sim)
-        del sim.m.stubs[sim.m.addr("sw_port_enable")]
-        sim.m.call("poe_init")
-        sim.at(1000)
-        return sw
-
-    chips = unit(s).chips
+    print("serial console")
+    Switch(s)
+    s.at(1000)
     login(s)
     run = lambda line: console(s, line)
-    cfg = lambda sim: sim.m.read(sim.m.addr("cfg"), sim.m.symbols["cfg"][1] - 4)    # all but the CRC
 
-    check("echo, answer, prompt", run("limit 100") == "limit 100\r\nok\r\n> ", repr(s.log))
-    check("help lists the commands", all(w in run("help") for w in ("show config", "vlan", "mirror", "password")), s.log)
+    def web(path):
+        return json.loads(s.http(request(path, auth="admin:segretissima"))[1])
+
+    check("echo, answer, prompt", run("uplink 10") == "uplink 10\r\nok\r\n> ", repr(s.log))
+    check("help lists the commands", all(w in run("help") for w in ("status", "dhcp", "host", "password", "reboot")), s.log)
     check("unknown command", "error: unknown" in run("frobnicate 1"), s.log)
     out = run("password segretissima")
     check("password not echoed", "segretissima" not in out and "password *" in out and "password changed" in out, repr(out))
     check("short password refused", "error:" in run("password abc"), s.log)
 
-    good = [
-        "name 1 Cancello \"nord\"", "name 5 Ufficio", "name 3",
-        "uplink 10", "speed 2 100", "keep on", "port 4 off", "poe 2 off",
-        "vlan 10 untagged 1-2 tagged 10", "vlan 10 name Telecamere",
-        "vlan 20 untagged 5 tagged 9-10", "vlan mgmt 20", "vlan on",
-        "mirror 3 1-2 rx", "block 1 2,3", "rate 6 100 50", "storm 10 0 5", "eee 1,6-7",
-        "map 7 1 2", "map 8 1 3", "internal 6 6 0:7",
-        "unifi 192.168.1.9", "unifi port 8443", "ip 10.1.2.3", "mask 255.255.0.0", "gw 10.1.0.1", "dhcp on",
-        "loop block", "jumbo on", "flow 1-2 off", "flow 3 on", "qos weighted dot1p dscp", "prio 2 5",
-        "lag 1,2 static", "lag 5,6 lacp", "igmp on", "acl 1 drop ports 1 sip 10.0.0.0/8 proto tcp dport 80",
-        "acl 2 permit ports 2 smac 00:11:22:33:44:55 dmac 66:77:88:99:aa:bb type 0806 vlan 20",
-        "acl 3 prio 5 ports 3-4 dip 192.168.1.1",
-    ]
-    refused = [w for w in good if "error:" in run(w)]
-    check("every setting accepted", not refused, refused)
-    check("name with spaces, quotes made harmless", "Cancello _nord_" in run("show config"), s.log)
-    check("VLAN written to the chips", chips[0].vlan[10] == (1 | 2 | 1 << LINK, 3) and chips[1].vlan[10][0] == (1 << 4 | 1 << LINK),
-          (chips[0].vlan.get(10), chips[1].vlan.get(10)))
-    out = run("vlan")
-    check("VLAN list", "untagged 1-2" in out and "tagged 10" in out and "Telecamere" in out, out)
+    gone = ["show config", "vlan", "mac", "port 1 off", "poe 1 off", "name 1 x", "map 1 0 0", "mirror off", "r 0 1300", "unifi on"]
+    still = [w for w in gone if "error: unknown" not in run(w)]
+    check("settings are no longer on the cable", not still, still)
 
-    for line, why in (("vlan 30 untagged 1 tagged 1", "both"), ("pvid 1 20", "not a member"), ("mirror 3 5", "same chip"),
-                      ("block 1 5", "same chip"), ("speed 10 10", "uplink"), ("vlan 5000 untagged 1", "help"),
-                      ("vlan del 1", "no such"), ("vlan del 20", "management"), ("vlan mgmt 33", "no such"), ("rate 1 2000 0", "unknown"), ("ip 10.1.2.999", "bad address")):
+    for line in ("host Rack 1", "ip 10.1.2.3", "mask 255.255.0.0", "gw 10.1.0.1", "dhcp on", "uplink 9"):
         out = run(line)
-        check(f"refused: {line}", "error:" in out and why in out, out)
-
-    run("save")
-    check("saved", "saved" in s.log, s.log)
-    backup = run("show config").split("\r\n")[1:-1]
-    check(f"backup lists the settings ({len(backup)} lines)", backup[0].startswith("# GPS208") and backup[-1] == "save"
-          and not any("segretissima" in l for l in backup), backup[:3] + backup[-3:])
-    check("lines fit the console", max(map(len, backup)) < 95, max(backup, key=len))
-
-    # the same file into a unit fresh from the factory
-    other = Sim()
-    unit(other)
-    login(other, "segretissima")
-    refused = [l for l in backup if "error:" in console(other, l)]
-    check("backup accepted by another unit", not refused, refused)
-    check("same settings after restoring", cfg(other) == cfg(s),
-          [(i, a, b) for i, (a, b) in enumerate(zip(cfg(s), cfg(other))) if a != b][:8])
-
-    check("VLAN removed, ports back to VLAN 1", "ok" in run("vlan del 10") and "untagged 1-4,6-10" in run("vlan"), s.log)
-    check("VLANs off", "ok" in run("vlan off") and not chips[0].reg[0x07A8] & 1, s.log)
-    run("vlan mgmt 1")
-    run("vlan 1 untagged none")
-    check("the management VLAN cannot be left empty", "management VLAN" in run("vlan on"), s.log)
-    run("vlan clear")
-    for i in range(7):
-        run(f"vlan {100 + i} tagged 9")
-    check("at most 8 VLANs", "at most 8" in run("vlan 200 tagged 9"), s.log)
-    chips[0].lut = [(bytes([0, 17, 34, 51, 68, 85]), 1, 0)]
-    check("MAC table", "00:11:22:33:44:55" in run("mac") and "port 1" in s.log, s.log)
+        if line == "host Rack 1":
+            check("a name is one word", "error:" in out, out)
+            out = run("host Rack-1")
+        check(f"accepted: {line.split()[0]}", "ok" in out and "error:" not in out, out)
+    check("refused: a bad address", "bad address" in run("ip 10.1.2.999"), s.log)
+    check("the page's features still work here", "ok" in run("jumbo on"), s.log)
+    check("vlan off: the way back in", "ok" in run("vlan off") and "error:" not in s.log, s.log)
+    check("saved", "saved" in run("save"), s.log)
+    s.m.call("config_load")
+    got = web("/api/status")
+    check("kept after a reload", got["host"] == "Rack-1" and got["c"]["uplink"] == 9 and got["c"]["ip"] == "10.1.2.3", got["c"])
 
 
 def command(s, text):
@@ -904,17 +888,17 @@ def test_more(s):
     check("modules with versions", "loop   1.0  on" in out and "acl    1.0  off" in out, out)
 
     # --- settings survive a power cut while saving, and a shorter old record
-    cmd("limit 41")
+    cmd("uplink 8")
     cmd("save")
-    cmd("limit 42")
+    cmd("uplink 7")
     cmd("save")
     slots = [0x3E000, 0x3E400]
     seqs = [int.from_bytes(s.m.flash[x + 6:x + 8], "little") for x in slots]
     newest = slots[seqs.index(max(seqs))]
     s.m.flash[newest + 20] ^= 0xFF
     s.m.call("config_load")
-    limit = json.loads(s.http(request("/api/status"))[1])["c"]["limit"]
-    check("damaged newest copy: the one before is used", limit == 41, (limit, seqs))
+    uplink = json.loads(s.http(request("/api/status"))[1])["c"]["uplink"]
+    check("damaged newest copy: the one before is used", uplink == 8, (uplink, seqs))
 
     # --- the address on the label, kept by the factory in the data flash
     out = 0x20008000
@@ -1068,13 +1052,13 @@ def test_mgmt(s):
     s.m.call("web_poll")
     check("VLAN of the management cannot be removed", "management VLAN" in post("/api/vlan", "on=1&v=1:3ff:3ff&p=1,1,1,1,1,1,1,1,1,1"))
 
-    command(s, "vlan mgmt 1")
-    command(s, "vlan on")
-    check("moved back from the console", cpu_vlans() == [1] and cpu_pvid() == 0, (cpu_vlans(), cpu_pvid()))
-    check("console refuses an unknown VLAN", "error" in command(s, "vlan mgmt 77"))
-    command(s, "vlan mgmt 10")
-    check("console: listed", "vlan mgmt 10" in command(s, "show config") or "management on 10" in command(s, "vlan"))
-    check("console: it cannot be deleted", "management" in command(s, "vlan del 10"))
+    post("/api/vlan", "on=1&" + table + "&m=1")
+    check("moved back from the page", cpu_vlans() == [1] and cpu_pvid() == 0, (cpu_vlans(), cpu_pvid()))
+    post("/api/confirm")
+    post("/api/vlan", "on=1&" + table + "&m=10")
+    post("/api/confirm")
+    check("vlan off on the console: management everywhere again",
+          command(s, "vlan off").startswith("ok") and cpu_vlans() == [1] and not a.reg[0x07A8] & 1, (cpu_vlans(), a.reg[0x07A8]))
 
     # a trial that finds no DHCP server restarts without forcing the fixed address
     kept = []
@@ -1091,6 +1075,105 @@ def test_mgmt(s):
         s.m.write(s.m.addr("dhcp_since"), u32(300_000))
         s.m.call("net_poll")
         check(name, kept == want and "<reboot>" in s.log, (kept, s.log))
+
+
+def test_address_conflict():
+    s = Sim()
+    s.m.stub("WCHNET_MainTask", lambda m, *x: 0)
+    s.m.stub("WCHNET_QueryGlobalInt", lambda m, *x: 1)
+    s.m.stub("WCHNET_GetGlobalInt", lambda m, *x: 2)          # IP conflict only
+    up = s.m.addr("net") + 18                                 # after mac, ip, mask, gw
+    for value, expected, name in ((0, False, "not reported while there is no address"), (1, True, "reported with an address")):
+        s.log = ""
+        s.m.write(up, bytes([value]))
+        s.m.call("net_poll")
+        check("address conflict " + name, ("address conflict" in s.log) == expected, s.log)
+
+
+def test_factory_layout():
+    uplink, layout = Sim().factory
+    check("factory port map: numbered as on the case", layout == bytes.fromhex("12111004030201001413"), layout.hex())
+    check("factory uplink is the one next to port 1", uplink == 10 and layout[uplink - 1] == 0x13, uplink)
+    s = Sim()
+    names = [s.m.cstr(s.m.addr("cfg") + 62 + 20 * i) for i in (7, 8, 9)]     # after user[16]
+    check("uplink names follow the case", names == ["Port 8", "Uplink 1", "Uplink 2"], names)
+
+
+def test_old_settings():
+    """settings saved before the switch had a name must still load"""
+    s = Sim()
+    cfg = s.m.addr("cfg")
+    now = s.m.read(cfg, int.from_bytes(s.m.read(cfg + 4, 2), "little"))
+    at = now.index(b"GPS208\0")
+    size = (at + 3) & ~3
+    old = bytearray(now[:at] + bytes(size - at))
+    old[4:6] = u16(size)
+    old[32] = 5                                              # an uplink of our own
+    s.m.flash[0x3E000:0x3E800] = b"\xff" * 0x800
+    s.m.flash[0x3E000:0x3E000 + size + 4] = bytes(old) + u32(zlib.crc32(bytes(old)))
+    s.m.call("config_load")
+    check("settings of an older version: kept", s.m.read(cfg + 32, 1)[0] == 5, s.m.read(cfg + 32, 1))
+    check("and the name is the default", s.m.cstr(cfg + at) == "GPS208", s.m.cstr(cfg + at))
+
+
+def test_renumbering():
+    """settings saved with the ports numbered from the other end follow their sockets"""
+    s = Sim()
+    cfg = s.m.addr("cfg")
+    now = s.m.read(cfg, int.from_bytes(s.m.read(cfg + 4, 2), "little"))
+    size = (now.index(b"GPS208\0") + 3) & ~3              # a copy of 0.7.0
+    old = bytearray(now[:size])
+    old[4:6] = u16(size)
+    old[32] = 9                                            # uplink: Uplink 2
+    old[34:36] = u16(1 << 0)                               # port 1 off
+    old[36:46] = bytes.fromhex("00010203041011121314")
+    for i in range(10):
+        name = b"Cancello" if i == 1 else (f"Port {i + 1}" if i < 8 else f"Uplink {10 - i}").encode()
+        old[62 + 20 * i:82 + 20 * i] = name.ljust(20, b"\0")
+    vlan = 262                                             # user[16], name[10][20]
+    old[vlan + 2:vlan + 6] = u16(0x103) + u16(0x003)       # VLAN 1: ports 1, 2 and Uplink 2
+    s.m.flash[0x3E000:0x3E800] = b"\xff" * 0x800
+    s.m.flash[0x3E000:0x3E000 + size + 4] = bytes(old) + u32(zlib.crc32(bytes(old)))
+    s.m.call("config_load")
+
+    def now_is():
+        d = s.m.read(cfg, 280)
+        names = [d[62 + 20 * i:82 + 20 * i].split(b"\0")[0].decode() for i in range(10)]
+        return d[36:46].hex(), d[32], int.from_bytes(d[34:36], "little"), names, d[vlan + 2:vlan + 6]
+
+    mapped, uplink, off, names, members = now_is()
+    check("old layout: map turned round", mapped == "12111004030201001413", mapped)
+    check("the uplink is the same socket", uplink == 10, uplink)
+    check("port 1 off is now port 8 off", off == 1 << 7, hex(off))
+    check("a given name follows its socket", names[6] == "Cancello", names)
+    check("default names follow the numbers", [names[0], names[7], names[8], names[9]] == ["Port 1", "Port 8", "Uplink 1", "Uplink 2"], names)
+    check("VLAN members follow their sockets", members == u16(1 << 7 | 1 << 6 | 1 << 9) + u16(1 << 7 | 1 << 6), members.hex())
+    s.m.call("config_save")
+    s.m.call("config_load")
+    check("turned only once", now_is()[:4] == (mapped, uplink, off, names), now_is()[:4])
+
+
+def test_late_switch():
+    """a switch chip that is still starting at boot is found later"""
+    s = Sim()
+    sw = Switch(s)
+    ready, found = [False], set()
+
+    def probe(m, c, *a):
+        if ready[0]:
+            found.add(c)
+            return 0x6367
+        return 0xFFFFFFFF
+
+    s.m.stub("smi_probe", probe)
+    s.m.stub("smi_present", lambda m, c, *a: int(c in found))
+    s.at(1000)
+    s.m.call("sw_init")
+    check("late switch chips: reported missing at boot", s.log.count("no answer") == 2 and not found, s.log)
+    ready[0] = True
+    s.at(4000)
+    s.m.call("sw_poll")
+    check("late switch chips: found afterwards", found == {0, 1} and s.log.count("chip id 6367") == 2, s.log)
 
 
 def test_boot(s):
@@ -1187,6 +1270,9 @@ def test_unifi(s):
     head, flags, doc = open_inform(raw, DEFAULT_KEY)
     check("first inform: default key, CBC", flags == 1 and b"POST /inform" in head, head)
     check("announces US8P150 with 10 ports", doc["model"] == "US8P150" and len(doc["port_table"]) == 10, doc.get("model"))
+    got = [(p["port_idx"], p["name"], p["port_poe"]) for p in doc["port_table"]]
+    check("ports numbered for UniFi as on the case",
+          got == [(i + 1, f"Port {i + 1}", True) for i in range(8)] + [(9, "Uplink 1", False), (10, "Uplink 2", False)], got)
     p2 = doc["port_table"][1]
     check("PoE fields", p2["poe_power"] == "15.40" and p2["poe_voltage"] == "53.70" and p2["poe_current"] == "286.77", p2)
     check("unadopted", doc["default"] is True and doc["cfgversion"] == "?", doc["cfgversion"])
@@ -1300,6 +1386,12 @@ def test_unifi(s):
     got = address("netconf.1.ip=0.0.0.0", "dhcpc.1.status=enabled")
     check("back to DHCP", got["dhcp"] == 1 and "<reboot>" in s.log, (got, s.log[-300:]))
 
+    address("resolv.host.1.name=Sala Rack", "netconf.1.ip=0.0.0.0", "dhcpc.1.status=enabled")
+    check("the controller's name becomes the switch's", status()["host"] == "Sala-Rack", status()["host"])
+    seen = open_inform(c.inform(), key)[2]
+    check("and is what the switch calls itself to UniFi", seen["hostname"] == "Sala-Rack", seen.get("hostname"))
+    c.answer(reply({"_type": "noop", "interval": 1}, key, True))
+
     c.inform()
     bad = bytearray(reply({"_type": "setparam", "system_cfg": "switch.port.1.status=disabled\n"}, key, True))
     bad[-1] ^= 1
@@ -1347,5 +1439,10 @@ if __name__ == "__main__":
         except Exception as e:  # show where it stopped, then go on
             check(t.__name__ + " ran to the end", False, f"{type(e).__name__}: {e}\n{sim.log[-500:]}")
         print(f"        deepest stack use {0x20008000 - sim.m.min_sp} bytes, {sim.m.steps} instructions")
+    test_address_conflict()
+    test_factory_layout()
+    test_old_settings()
+    test_renumbering()
+    test_late_switch()
     print("FAILED: " + ", ".join(failures) if failures else "all checks passed")
     sys.exit(1 if failures else 0)

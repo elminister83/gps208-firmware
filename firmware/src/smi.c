@@ -120,7 +120,7 @@ static int xfer_write(int c, uint16_t reg, uint16_t val)
     return err ? -1 : 0;
 }
 
-int smi_present(int c) { return smi[c].found; }
+SEAM int smi_present(int c) { return smi[c].found; }
 
 int smi_probe(int c)
 {

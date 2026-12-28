@@ -44,6 +44,26 @@ static void clock_init(void)
     SetSysClock(CLK_SOURCE_HSI_32MHz);
 }
 
+#ifdef DIAG
+/* bring-up only (DIAG=1 python build.py): what crosses the network, on the serial
+ * port without signing in */
+static void diag(void)
+{
+    extern volatile uint32_t eth_stat[5];
+    extern uint32_t sw_mib(int c, int port, int idx);
+    static uint32_t last;
+
+    if (ms_now - last < 5000 || ms_now > 180000)
+        return;
+    last = ms_now;
+    log_printf("diag %lu eth rx %lu bad %lu(%02lx) tx %lu err %lu", ms_now / 1000,
+               eth_stat[0], eth_stat[1], eth_stat[2], eth_stat[3], eth_stat[4]);
+    log_printf(" | mcu %lu/%lu link %lu/%lu %lu/%lu up %lu/%lu\r\n",
+               sw_mib(0, 7, 0), sw_mib(0, 7, 28), sw_mib(0, 6, 0), sw_mib(0, 6, 28),
+               sw_mib(1, 6, 0), sw_mib(1, 6, 28), sw_mib(1, 3, 0), sw_mib(1, 3, 28));
+}
+#endif
+
 int main(void)
 {
     clock_init();
@@ -62,6 +82,9 @@ int main(void)
         console_poll();
         poe_poll();
         sw_poll();
+#ifdef DIAG
+        diag();
+#endif
         features_poll();
         net_poll();
         web_poll();

@@ -389,6 +389,12 @@ static void sys_port_line(void)
 
 static void sys_net_line(void)
 {
+	if (key_rest_is("resolv.host.1.name")) {
+		uf_sys.name = vs;
+		uf_sys.name_len = ve - vs < 255 ? (uint8_t)(ve - vs) : 255;
+		return;
+	}
+	cur = ks;
 	if (key_rest_is("netconf.1.ip"))
 		dotted(vs, uf_sys.net.ip);
 	else if (key_rest_is("netconf.1.netmask"))

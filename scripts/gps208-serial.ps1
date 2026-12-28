@@ -1,15 +1,11 @@
-# Switch configuration over the 4-hole serial header (115200 8N1), firmware 0.3.0 or later.
+# The serial console over the 4-hole header (115200 8N1), firmware 0.9.0 or later.
+# Only the password, the network and a restart are set from here; the rest is on the web page.
 # Use:  .\gps208-serial.ps1                          terminal: type the commands, "exit" to leave
-#       .\gps208-serial.ps1 -Command "vlan"           a single command
-#       .\gps208-serial.ps1 -Save switch.txt          copy the configuration to a file
-#       .\gps208-serial.ps1 -Load switch.txt          send it back to the switch
+#       .\gps208-serial.ps1 -Command "status"         a single command
 # Same password as the web page. It must be changed at the first sign-in (admin).
-# The password and the UniFi adoption are not written to the file.
 param(
     [string]$Port = 'COM4',
     [string]$Command,
-    [string]$Save,
-    [string]$Load,
     [securestring]$Password,
     [securestring]$NewPassword,
     [object]$Stream         # for tests: an object with Write(), ReadExisting() and Close()
@@ -74,29 +70,7 @@ try {
     $null = Send-Line ("`b" * 96) 5
     Connect-Switch
 
-    if ($Save) {
-        $config = @(Send-Line 'show config')
-        if (-not $config -or $config[0] -notlike '# GPS208*') { throw 'unexpected answer: nothing saved' }
-        Set-Content -Path $Save -Value $config -Encoding ascii
-        Write-Host "Configuration saved to $Save ($($config.Count) lines)"
-    } elseif ($Load) {
-        $errors = 0
-        foreach ($raw in Get-Content -Path $Load -ErrorAction Stop) {
-            $line = $raw.Trim()
-            if (-not $line -or $line.StartsWith('#')) { continue }
-            if ($line -eq 'save' -and $errors) {
-                Write-Host "Not saving: $errors lines were refused. 'reboot' goes back to the saved configuration."
-                continue
-            }
-            $bad = @(Send-Line $line) | Where-Object { $_ -like 'error:*' }
-            if ($bad) {
-                Write-Host "$line  ->  $bad"
-                $errors++
-            }
-        }
-        if ($errors) { exit 1 }
-        Write-Host 'Configuration loaded.'
-    } elseif ($Command) {
+    if ($Command) {
         Send-Line $Command
     } else {
         Write-Host "Type the commands ('help' for the list, 'exit' to leave)."

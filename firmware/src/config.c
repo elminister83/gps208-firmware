@@ -63,12 +63,116 @@ int cf_write(uint32_t addr, const void *p, uint16_t len)
     return 0;
 }
 
+void host_set(const char *name)
+{
+    int i;
+
+    /* what DHCP takes: letters, digits and hyphens */
+    for (i = 0; i < (int)sizeof(cfg.host) - 1 && name[i]; i++) {
+        char c = name[i], l = c | 32;
+        cfg.host[i] = (l >= 'a' && l <= 'z') || (c >= '0' && c <= '9') ? c : '-';
+    }
+    cfg.host[i] = 0;
+    if (!i)
+        strcpy(cfg.host, HOST_DEFAULT);
+}
+
+/* "Port 3", "Uplink 1" */
+static void default_name(char *s, int i, int digit)
+{
+    strcpy(s, i < NPOE ? "Port 0" : "Uplink 0");
+    s[strlen(s) - 1] = (char)('0' + digit);
+}
+
+/* chip << 4 | switch port of each front port, in the order of the numbers: 1..8 PoE
+ * as printed on the case, then Uplink 1 and Uplink 2. From left to right the sockets
+ * are Uplink 1, Uplink 2 (next to port 1), 1..8. */
+static const uint8_t front_map[NPORTS] = {
+    0x12, 0x11, 0x10, 0x04, 0x03, 0x02, 0x01, 0x00, 0x14, 0x13
+};
+
+/* Up to 0.8.0 the sockets were numbered from the other end. New port i (from 0) was
+ * old port was(i), and the other way round too: the change is made of swaps. */
+static int was(int i)
+{
+    return i < NPOE ? NPOE - 1 - i : NPOE + NPORTS - 1 - i;
+}
+
+static void turn_mask(uint16_t *m)
+{
+    uint16_t r = 0;
+    int i;
+
+    for (i = 0; i < NPORTS; i++)
+        if (*m & (1u << was(i)))
+            r |= (uint16_t)(1u << i);
+    *m = r;
+}
+
+static void turn_list(void *list, int size)
+{
+    uint8_t *a = list, t;
+    int i, k;
+
+    for (i = 0; i < NPORTS; i++)
+        if (was(i) > i)
+            for (k = 0; k < size; k++) {
+                t = a[i * size + k];
+                a[i * size + k] = a[was(i) * size + k];
+                a[was(i) * size + k] = t;
+            }
+}
+
+static void turn_port(uint8_t *p)
+{
+    if (*p >= 1 && *p <= NPORTS)
+        *p = (uint8_t)(was(*p - 1) + 1);
+}
+
+/* Settings saved with the old numbering follow their sockets. poe_mask stays as it
+ * is: it counts in the channels of the PoE controller, which follow the case. */
+static void turn_round(void)
+{
+    char name[sizeof(cfg.name[0])];
+    int i;
+
+    for (i = 0; i < NPORTS; i++) {          /* default names do not move */
+        default_name(name, i, i < NPOE ? i + 1 : NPORTS - i);
+        if (!strcmp(cfg.name[i], name))
+            cfg.name[i][0] = 0;
+    }
+    turn_list(cfg.map, 1);
+    turn_list(cfg.name, sizeof(cfg.name[0]));
+    turn_list(cfg.pvid, 2);
+    turn_list(cfg.iso_block, 2);
+    turn_list(cfg.rate_in, 2);
+    turn_list(cfg.rate_out, 2);
+    turn_list(cfg.speed, 1);
+    turn_list(cfg.prio, 1);
+    for (i = 0; i < NPORTS; i++) {
+        turn_mask(&cfg.iso_block[i]);
+        if (!cfg.name[i][0])
+            default_name(cfg.name[i], i, i < NPOE ? i + 1 : i - NPOE + 1);
+    }
+    for (i = 0; i < NVLAN; i++) {
+        turn_mask(&cfg.vlan[i].members);
+        turn_mask(&cfg.vlan[i].untagged);
+    }
+    for (i = 0; i < NACL; i++)
+        turn_mask(&cfg.acl[i].ports);
+    turn_mask(&cfg.port_off);
+    turn_mask(&cfg.mirror_src);
+    turn_mask(&cfg.eee);
+    turn_mask(&cfg.flow_on);
+    turn_mask(&cfg.flow_off);
+    turn_mask(&cfg.lag[0]);
+    turn_mask(&cfg.lag[1]);
+    turn_port(&cfg.uplink);
+    turn_port(&cfg.mirror_dst);
+}
+
 void config_defaults(void)
 {
-    static const uint8_t map[NPORTS] = {
-        /* a guess until the ports are identified with a cable */
-        0x00, 0x01, 0x02, 0x03, 0x10, 0x11, 0x12, 0x13, 0x04, 0x14
-    };
     uint16_t seq = cfg.seq;
     int i;
 
@@ -83,12 +187,15 @@ void config_defaults(void)
     cfg.gw[0] = 192; cfg.gw[1] = 168; cfg.gw[2] = 1; cfg.gw[3] = 1;
     cfg.ctrl_port = 8080;
     cfg.poe_mask = 0xFF;
-    cfg.uplink = 9;
-    memcpy(cfg.map, map, sizeof(map));
+    cfg.uplink = 10;           /* "Uplink 2", the socket next to port 1 */
+#ifdef DIAG
+    cfg.flow_off = 0x3FF;      /* bring-up: never ask the network to pause (see links_up) */
+#endif
+    memcpy(cfg.map, front_map, sizeof(front_map));
     strcpy(cfg.user, "admin");
+    strcpy(cfg.host, HOST_DEFAULT);
     for (i = 0; i < NPORTS; i++) {
-        strcpy(cfg.name[i], i < NPOE ? "Port 0" : "Uplink 0");
-        cfg.name[i][strlen(cfg.name[i]) - 1] = (char)('1' + (i < NPOE ? i : i - NPOE));
+        default_name(cfg.name[i], i, i < NPOE ? i + 1 : i - NPOE + 1);
         cfg.pvid[i] = 1;
     }
     cfg.vlan[0].id = 1;
@@ -111,6 +218,11 @@ static const struct config *stored(int n)
     return f;
 }
 
+/* the factory layout of the versions up to 0.8.0 */
+static const uint8_t old_map[NPORTS] = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x10, 0x11, 0x12, 0x13, 0x14
+};
+
 void config_load(void)
 {
     const struct config *a = stored(0), *b = stored(1), *f;
@@ -123,6 +235,10 @@ void config_load(void)
         /* a copy written by an older version is shorter: the rest stays default */
         memcpy(&cfg, f, f->size < sizeof(cfg) ? f->size : sizeof(cfg));
         cfg.size = sizeof(cfg);
+        if (!cfg.host[0])                   /* the older copy's padding */
+            strcpy(cfg.host, HOST_DEFAULT);
+        if (f->size <= offsetof(struct config, numbering) && !memcmp(cfg.map, old_map, sizeof(old_map)))
+            turn_round();
     }
 }
 

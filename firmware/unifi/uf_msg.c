@@ -233,9 +233,13 @@ static void port_entry(UF_X uint8_t i)
 	put('"');
 	if (uf_live.nv != 0xff && (uf_live.has_name & (1u << i))) {
 		xstr(uf_live.name[i]);
-	} else {
+	} else if (i < UF_NPOE) {
 		lit("Port ");
 		u32(i + 1);
+	} else {
+		/* as printed on the case: Uplink 1, then Uplink 2 */
+		lit("Uplink ");
+		u32(i - 7);
 	}
 	put('"');
 	key("enable"); bool_(p->enabled);

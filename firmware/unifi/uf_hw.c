@@ -269,6 +269,21 @@ static void apply_net(void)
     restart_at = (ms_now + 3000) | 1;   /* after the applied version is stored */
 }
 
+/* the name given in the controller becomes the switch's own */
+void uh_set_name(const char *name, uint8_t len)
+{
+    char before[sizeof(cfg.host)], wanted[sizeof(cfg.host)];
+
+    if (len > sizeof(wanted) - 1)
+        len = sizeof(wanted) - 1;
+    memcpy(wanted, name, len);
+    wanted[len] = 0;
+    strcpy(before, cfg.host);
+    host_set(wanted);
+    if (strcmp(before, cfg.host))
+        config_save();
+}
+
 /* Port and PoE enable, VLANs, speeds, address and the settings above are applied */
 uint8_t uh_apply(void)
 {
@@ -358,7 +373,7 @@ uint8_t uh_tcp_open(const uint8_t *ip, uint16_t port)
 
 void uh_udp_discovery(void) { }
 
-void unifi_tcp_event(uint8_t sock, uint8_t ev)
+SEAM void unifi_tcp_event(uint8_t sock, uint8_t ev)
 {
     if ((int)sock != unifi_sock)
         return;
@@ -373,7 +388,7 @@ void unifi_tcp_event(uint8_t sock, uint8_t ev)
     }
 }
 
-void unifi_tcp_data(const uint8_t *p, int len)
+SEAM void unifi_tcp_data(const uint8_t *p, int len)
 {
     uint8_t st;
 
@@ -390,7 +405,7 @@ void unifi_tcp_data(const uint8_t *p, int len)
 }
 
 /* ---- life cycle ---- */
-void unifi_start(void) { started = 0; }
+SEAM void unifi_start(void) { started = 0; }
 
 static void start(void)
 {
@@ -398,11 +413,11 @@ static void start(void)
     const uint8_t *ctrl = memcmp(cfg.ctrl_ip, none, 4) ? cfg.ctrl_ip : net.gw;
 
     uf_agent_init(net.mac, ctrl, cfg.ctrl_port);
-    strcpy(uf_self.hostname, "GPS208");
+    strcpy(uf_self.hostname, cfg.host);     /* the start wipes it */
     started = 1;
 }
 
-void unifi_poll(void)
+SEAM void unifi_poll(void)
 {
     static uint32_t first;
 
@@ -412,6 +427,7 @@ void unifi_poll(void)
     }
     if (!net.up)
         return;
+    strcpy(uf_self.hostname, cfg.host);     /* it can be renamed at any time */
     /* let the PoE controller and the switches be read once before reporting */
     if (!started) {
         if (!first)

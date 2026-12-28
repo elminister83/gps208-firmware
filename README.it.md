@@ -7,9 +7,11 @@ porte **GPS208 V6**: pagina web locale, console seriale e adozione UniFi, senza 
 cloud del produttore.
 
 > [!WARNING]
-> **Sperimentale. Ha girato solo in emulatore e non è mai stato scritto su uno switch
-> vero.** Per scriverlo bisogna cancellare il chip, e il firmware di fabbrica non è
-> leggibile: una volta cancellato è **perso per sempre**. Lo si fa a proprio rischio.
+> **Sperimentale.** Una prima versione ha girato su uno switch vero: rete, DHCP e
+> pagina web funzionano e le porte frontali sono mappate. **La versione attuale e buona
+> parte delle funzioni hanno girato solo in emulatore.** Per scriverlo bisogna
+> cancellare il chip, e il firmware di fabbrica non è leggibile: una volta cancellato è
+> **perso per sempre**. Lo si fa a proprio rischio.
 
 ## Cosa fa
 
@@ -22,11 +24,11 @@ parte: entrambi continuano a funzionare mentre questo programma si riavvia.
 | Porte | nomi, velocità, accensione, PoE acceso/spento/riavvio, limite di potenza totale |
 | Switching | 8 VLAN, VLAN di gestione a scelta, aggregazione LACP e statica, IGMP/MLD snooping, jumbo frame, controllo di flusso, rilevamento anelli |
 | Traffico | QoS, regole ACL, mirroring, isolamento, limiti di banda, tempeste, EEE |
-| Gestione | pagina web, console seriale con salvataggio e ripristino, aggiornamento dal browser |
+| Gestione | pagina web, nome dello switch (DHCP, UniFi), aggiornamento dal browser; console seriale per password, rete e riavvio |
 | UniFi | adozione come US8P150 (provata con un controller vero, Network 10.6.109, col firmware nell'emulatore) |
 
 **Lingua:** tutta l'interfaccia (pagina web, console seriale e script seriale) è in
-**inglese**, come il codice. Alcune note del progetto sono in italiano.
+**inglese**, come il codice e la guida del firmware. Le note sulla piedinatura sono in italiano.
 
 ## Sicurezza
 
@@ -45,7 +47,7 @@ quel primo cambio con un cavo diretto o dalla seriale.
 |---|---|
 | WCH CH579F (Cortex-M0, 250 KB di flash, 32 KB di RAM) | processore di gestione, esegue questo firmware |
 | 2 × Realtek RTL8367S | le dieci porte |
-| Realtek RTL8201F | collegamento a 100 Mbit/s del processore |
+| Realtek RTL8201F | collega il processore allo switch (10 Mbit/s) |
 | controllore PoE separato | comandato con una seriale a 9600 baud |
 
 Piedinatura e protocollo: [docs/gps208-pinout.md](docs/gps208-pinout.md).
@@ -87,9 +89,9 @@ python tools/test/serve.py
 
 ## Scrittura sul chip, uso e limiti
 
-Leggi per intero [firmware/LEGGIMI.md](firmware/LEGGIMI.md) prima di toccare lo
-switch: procedura di scrittura, primo avvio, comandi seriali, sicurezza, limiti e le
-cose che solo l'hardware può confermare.
+Leggi per intero [firmware/README.md](firmware/README.md) (in inglese) prima di toccare
+lo switch: procedura di scrittura, primo avvio, numerazione delle porte, comandi
+seriali, sicurezza, limiti e le cose che solo l'hardware può confermare.
 
 ## Cartelle
 

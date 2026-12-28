@@ -63,7 +63,7 @@ static uint8_t dhcp_event(uint8_t status, void *arg)
  * cleared) the processor's own address is used. */
 #define LABEL_MAC   ((const char *)0x3E820u)
 
-void mac_load(uint8_t *mac)
+SEAM void mac_load(uint8_t *mac)
 {
     uint8_t m[6] = { 0 };
     int i;
@@ -96,6 +96,7 @@ void net_rejoin(void)
         return;
     WCHNET_DHCPStop();
     net.up = net.dhcp_ok = 0;
+    WCHNET_DHCPSetHostname(cfg.host);
     WCHNET_DHCPStart(dhcp_event);
     dhcp_since = ms_now;
 }
@@ -109,7 +110,7 @@ void net_init(void)
     mac_load(net.mac);
     if (cfg.dhcp && !fixed) {
         start_stack(none, none, none);
-        WCHNET_DHCPSetHostname("gps208");
+        WCHNET_DHCPSetHostname(cfg.host);
         WCHNET_DHCPStart(dhcp_event);
         dhcp_since = ms_now;
         leasing = 1;
@@ -193,7 +194,7 @@ int net_tcp_send(uint8_t sock, const void *p, uint32_t len)
     return (int)n;
 }
 
-void net_poll(void)
+SEAM void net_poll(void)
 {
     uint8_t g, i, ev;
 
@@ -204,7 +205,9 @@ void net_poll(void)
             net.link = (WCHNET_GetPHYStatus() & PHY_Linked_Status) != 0;
             log_printf("net: link %s\r\n", net.link ? "up" : "down");
         }
-        if (g & GINT_STAT_IP_CONFLI)
+        /* without an address yet the library takes anyone else's packets from
+         * 0.0.0.0 (a neighbour asking DHCP) for a conflict */
+        if ((g & GINT_STAT_IP_CONFLI) && net.up)
             log_printf("net: address conflict\r\n");
         if (g & GINT_STAT_SOCKET)
             for (i = 0; i < WCHNET_MAX_SOCKET_NUM; i++) {

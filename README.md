@@ -7,9 +7,11 @@ Replacement firmware for the management processor (WCH CH579F) of the **GPS208 V
 vendor cloud.
 
 > [!WARNING]
-> **Experimental. It has only run in an emulator and has never been written to a real
-> switch.** Flashing means erasing the chip, and the factory firmware is read
-> protected: once erased it is **gone for good**. You do it at your own risk.
+> **Experimental.** An early build has run on one real switch: network, DHCP and web
+> page work and the front ports are mapped. **The current version and much of what it
+> can do have only run in the emulator.** Flashing means erasing the chip, and the
+> factory firmware is read protected: once erased it is **gone for good**. You do it at
+> your own risk.
 
 ## What it does
 
@@ -22,11 +24,11 @@ controller, so both keep working while this program restarts.
 | Ports | names, speed, on/off, PoE on/off/cycle, total power limit |
 | Switching | 8 VLANs, selectable management VLAN, LACP and static aggregation, IGMP/MLD snooping, jumbo frames, flow control, loop detection |
 | Traffic | QoS, ACL rules, mirroring, port isolation, rate limit, storm control, EEE |
-| Management | web interface, serial console with backup and restore, firmware update from the browser |
+| Management | web interface, switch name (DHCP, UniFi), firmware update from the browser; serial console for password, network and restart |
 | UniFi | adoption as a US8P150 (tried with a real controller, Network 10.6.109, with the firmware running in the emulator) |
 
 **Language:** the whole interface (web page, serial console and serial script) is in
-**English**, and so is the source code. Some of the project notes are in Italian.
+**English**, and so is the source code. The pinout notes are in Italian.
 
 ## Security
 
@@ -45,7 +47,7 @@ first change over a direct cable or from the serial console.
 |---|---|
 | WCH CH579F (Cortex-M0, 250 KB flash, 32 KB RAM) | management processor, runs this firmware |
 | 2 × Realtek RTL8367S | the ten ports |
-| Realtek RTL8201F | 100 Mbit/s link of the processor |
+| Realtek RTL8201F | joins the processor to the switch (10 Mbit/s) |
 | separate PoE controller | driven over a 9600 baud serial line |
 
 Pinout and protocol notes (in Italian): [docs/gps208-pinout.md](docs/gps208-pinout.md).
@@ -87,7 +89,8 @@ python tools/test/serve.py
 
 ## Flashing
 
-Read [firmware/LEGGIMI.md](firmware/LEGGIMI.md) (Italian) in full first. In short:
+Read [firmware/README.md](firmware/README.md) in full first: flashing, first start, port
+numbers, serial commands, security and limits. In short:
 
 - work from a 3.3 V bench supply with **mains disconnected**, never both;
 - put about 10 kΩ in series on the adapter's TX line;
@@ -95,7 +98,7 @@ Read [firmware/LEGGIMI.md](firmware/LEGGIMI.md) (Italian) in full first. In shor
 - keep the bootloader enabled and **do not erase the DataFlash**, which holds the
   factory identity of the unit.
 
-What only real hardware can confirm (internal clock, switch registers, DHCP on a new
+What only real hardware can confirm (PoE control, switch registers, DHCP on a new
 management VLAN, UniFi with a real controller) is listed in the same file.
 
 ## Layout

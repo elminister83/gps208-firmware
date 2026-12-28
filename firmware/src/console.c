@@ -13,7 +13,7 @@
 #include "CH57x_common.h"
 #include "app.h"
 
-static char cmd[160];
+static char cmd[112];       /* the longest line is a rule: about 90 */
 static int cmd_len;
 static struct ring rx;
 
@@ -232,25 +232,7 @@ static void run(char *line)
         show();
     else if (!strcmp(a[0], "probe"))
         sw_init();
-    else if (!strcmp(a[0], "r") && n == 3) {
-        int v = smi_read(atoi(a[1]) & 1, (uint16_t)strtoul(a[2], 0, 16));
-        log_printf(v < 0 ? "no answer\r\n" : "%04x\r\n", v);
-    } else if (!strcmp(a[0], "w") && n == 4)
-        log_printf("%s\r\n", smi_write(atoi(a[1]) & 1, (uint16_t)strtoul(a[2], 0, 16),
-                                       (uint16_t)strtoul(a[3], 0, 16)) ? "failed" : "ok");
-    else if (!strcmp(a[0], "phy")) {
-        int addr, reg, first = n > 1 ? atoi(a[1]) : 0, last = n > 1 ? atoi(a[1]) : 31;
-        for (addr = first; addr <= last; addr++) {
-            int id = mdio_read((uint8_t)addr, 2);
-            if (id < 0 || id == 0xFFFF)
-                continue;
-            log_printf("phy %d:", addr);
-            for (reg = 0; reg < 8; reg++)
-                log_printf(" %04x", mdio_read((uint8_t)addr, (uint8_t)reg));
-            log_printf("  r16 %04x\r\n", mdio_read((uint8_t)addr, 16));
-        }
-        log_puts("done\r\n");
-    } else if (!strcmp(a[0], "help"))
+    else if (!strcmp(a[0], "help"))
         cli_help();
     else if (!cli_run(n, a))
         log_puts("error: unknown or incomplete command, see 'help'\r\n");
@@ -262,7 +244,7 @@ static int secret(void)
     return state != OPEN || (cmd_len >= 9 && !memcmp(cmd, "password ", 9));
 }
 
-void console_poll(void)
+SEAM void console_poll(void)
 {
     static char last;
     int ch;

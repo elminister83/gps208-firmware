@@ -348,6 +348,8 @@ static void apply_system(void)
 	}
 	uf_memcpy((UF_X uint8_t *)&uf_live, (UF_X uint8_t *)&uf_plan, sizeof(uf_plan));
 	uf_agent.applied = 1;
+	if (uf_sys.name_len)
+		uh_set_name(uf_sys.name, uf_sys.name_len);
 	/* mgmt_cfg carries the real version; the top-level field can be "?"
 	 * (seen when the device reported a stale cfgversion) */
 	ver = uf_mgmt.has_cfgversion ? uf_mgmt.cfgversion : jstr(UF_JK_CFGVERSION);

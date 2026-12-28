@@ -83,6 +83,8 @@ struct uf_sys {
 	uint8_t n_unknown;
 	char unknown[UF_UNKNOWN_KEYS][UF_UNKNOWN_LEN];
 	uint16_t n_switch;
+	UF_X const char * UF_X name;	/* resolv.host.1.name, inside the text parsed */
+	uint8_t name_len;
 	uint8_t jumbo;		/* 0 not sent, 1 disabled, 2 enabled */
 	uint16_t aggregate;	/* ports with opmode=aggregate */
 	uint16_t opmode;	/* ports with an opmode line */

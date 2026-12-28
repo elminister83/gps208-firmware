@@ -276,6 +276,7 @@ function measure(){
 }
 async function refresh(){
  try{S=await api('/api/status');lost=0}catch(e){lost++;alerts();return}
+ document.title=S.host;
  measure();alerts();
  if(view&&view.update)view.update();
 }
@@ -311,16 +312,18 @@ function chart(title,data,unit){
   }};
 }
 const linkTag=p=>!p.en?h('span',{class:'tag bad'},'off'):p.up?h('span',{class:'tag '+(p.speed>=1000?'ok':'warn')},p.speed>=1000?'1 Gb/s':p.speed+' Mb/s'+(p.full?'':' half')):h('span',{class:'tag'},'no link');
-const pname=i=>S.ports[i].name||('Port '+(i+1));
+/* a port as printed on the case: 1..8, then uplinks 1 and 2 (2 is next to port 1) */
+const pn=i=>i<8?String(i+1):'UP'+(i-7);
+const pname=i=>S.ports[i].name||('Port '+pn(i));
 function setPort(i,on){
- if(!on&&!confirm('Turn off the link of port '+(i+1)+' ('+pname(i)+')?'))return;
+ if(!on&&!confirm('Turn off the link of port '+pn(i)+' ('+pname(i)+')?'))return;
  post('/api/port?p='+(i+1)+'&a='+(on?'on':'off'));
 }
 function setPoe(i,a){
  if(a!=='on'&&!confirm((a==='off'?'Cut power to ':'Power cycle ')+pname(i)+'?'))return;
  post('/api/poe?p='+(i+1)+'&a='+a);
 }
-function rename(i){const v=prompt('Name of port '+(i+1),S.ports[i].name);if(v!==null)post('/api/name?p='+(i+1),'name='+encodeURIComponent(v.slice(0,19)))}
+function rename(i){const v=prompt('Name of port '+pn(i),S.ports[i].name);if(v!==null)post('/api/name?p='+(i+1),'name='+encodeURIComponent(v.slice(0,19)))}
 const table=(heads,rows,cls)=>h('div',{class:'wrap'},h('table',{class:cls||null},h('thead',null,h('tr',null,heads.map(x=>{const [t,c]=Array.isArray(x)?x:[x];return h('th',{class:c||null},t)}))),rows));
 const head=(title,sub)=>[h('h1',null,title),h('p',{class:'sub'},sub)];
 const jackSvg=()=>{const s=h('span');s.innerHTML='<svg viewBox="0 0 42 36"><rect x="1" y="1" width="40" height="34" rx="5" fill="#2b3445" stroke="#465268"/><path d="M9 9h24v14h-6v6H15v-6H9z" fill="#0b0e14"/><path d="M14 9v5M18 9v5M22 9v5M26 9v5" stroke="#c9a54a" stroke-width="1.5"/><circle class="led" cx="7" cy="30" r="3"/><path class="bolt" d="M35 24l-5 6h3l-1 5 5-6h-3z"/></svg>';return s.firstChild};
@@ -332,12 +335,12 @@ dash:{t:'Dashboard',i:'home',make(){
  const traffic=chart('Incoming traffic',hist.in,'b/s'),watts=chart('Power delivered',hist.w,'W');
  const chassis=h('div',{class:'chassis'}),detail=h('div'),info=h('p',{class:'sub'}),tb=h('tbody');
  let sel=-1;
- const jacks=S.ports.map((p,i)=>{const small=h('small');const b=h('button',{onclick:()=>{sel=sel===i?-1:i;v.update()}},h('b',null,i<8?String(i+1):'UP'+(i-7)),jackSvg(),small);return {b,small}});
- jacks.forEach((j,i)=>{if(i===8)chassis.append(h('div',{class:'gap'}));chassis.append(j.b)});
+ const jacks=S.ports.map((p,i)=>{const small=h('small');const b=h('button',{onclick:()=>{sel=sel===i?-1:i;v.update()}},h('b',null,pn(i)),jackSvg(),small);return {b,small}});
+ [8,9,0,1,2,3,4,5,6,7].forEach(i=>{if(!i)chassis.append(h('div',{class:'gap'}));chassis.append(jacks[i].b)});   /* as on the front */
  const v={el:h('div',null,h('h1',null,'Dashboard'),info,chassis,detail,h('div',{class:'grid'},k.map(x=>x.e)),h('div',{class:'cols'},traffic.e,watts.e),
    h('div',{class:'card'},h('h2',null,'Ports'),table(['Port',['Name','l'],['Status','l'],'In','Out','Packets/s','Watts','Errors'],tb))),
   update(){
-   info.textContent='IP '+S.ip+' · MAC '+S.mac+' · firmware '+S.fw;
+   info.textContent=S.host+' · IP '+S.ip+' · MAC '+S.mac+' · firmware '+S.fw;
    const w=S.dw/10,lim=S.c.limit||150;
    k[0].set(S.poeok?w.toFixed(1):'–','W',(S.c.limit?'limit ':'power supply ')+lim+' W',S.poeok?w/lim*100:0);
    k[1].set(S.poeok?(S.dv/10).toFixed(1):'–','V',S.poeok&&S.dv?Math.round(w/(S.dv/10)*1000)+' mA in total':'');
@@ -347,11 +350,11 @@ dash:{t:'Dashboard',i:'home',make(){
     j.b.title=pname(i);j.small.textContent=p.poe>0&&p.dw>4?(p.dw/10).toFixed(1)+' W':p.up?(p.speed>=1000?'1G':p.speed+'M'):''});
    detail.replaceChildren();
    if(sel>=0){const p=S.ports[sel],r=rate[sel];
-    detail.append(h('div',{class:'card'},h('h2',null,h('span',null,(sel+1)+' · '+pname(sel)+' ',linkTag(p)),h('button',{onclick:()=>rename(sel)},'Rename')),
+    detail.append(h('div',{class:'card'},h('h2',null,h('span',null,pn(sel)+' · '+pname(sel)+' ',linkTag(p)),h('button',{onclick:()=>rename(sel)},'Rename')),
      h('div',{class:'row'},h('span',null,'Link '),toggle(p.en,()=>setPort(sel,!p.en),'Port link'),
       p.poe>=0?[h('span',null,' PoE '),toggle(p.poe,()=>setPoe(sel,p.poe?'off':'on'),'PoE power'),h('button',{onclick:()=>setPoe(sel,'cycle')},icon('cycle'),'Restart device')]:null,
       h('span',{class:'note',style:'margin:0'},'↓ '+fmt(r.rx,'b/s')+' · ↑ '+fmt(r.tx,'b/s')+(p.poe>=0?' · '+(p.dw/10).toFixed(1)+' W':'')))))}
-   tb.replaceChildren(...S.ports.map((p,i)=>h('tr',null,h('td',null,i+1),h('td',{class:'l'},pname(i)),h('td',{class:'l'},linkTag(p)),
+   tb.replaceChildren(...S.ports.map((p,i)=>h('tr',null,h('td',null,pn(i)),h('td',{class:'l'},pname(i)),h('td',{class:'l'},linkTag(p)),
     h('td',null,fmt(rate[i].rx,'b/s')),h('td',null,fmt(rate[i].tx,'b/s')),h('td',null,Math.round(rate[i].rxp+rate[i].txp)),
     h('td',null,p.poe>0?(p.dw/10).toFixed(1):'–'),h('td',null,p.err+p.drop))));
    traffic.update();watts.update();
@@ -374,7 +377,7 @@ poe:{t:'PoE',i:'power',make(){
    k[1].set(S.poeok?v.toFixed(1):'–','V','supply line');
    k[2].set(S.poeok&&v?Math.round(w/v*1000):'–','mA','worked out from watts and volts');
    cards.replaceChildren(...S.ports.slice(0,8).map((p,i)=>{const pw=p.dw/10,on=p.poe>0;
-    return h('div',{class:'pcard'},h('header',null,h('b',null,(i+1)+' · '+pname(i)),toggle(p.poe,()=>setPoe(i,p.poe?'off':'on'),'PoE port '+(i+1))),
+    return h('div',{class:'pcard'},h('header',null,h('b',null,pn(i)+' · '+pname(i)),toggle(p.poe,()=>setPoe(i,p.poe?'off':'on'),'PoE port '+pn(i))),
      h('div',{class:'w'},S.poeok&&on?pw.toFixed(1):'0.0',h('small',{style:'font-size:14px;color:var(--mut)'},' W')),
      h('div',{class:'bar'},h('u',{style:'width:'+Math.min(100,pw/30*100)+'%',class:pw>27?'hot':null})),
      h('div',{class:'row',style:'justify-content:space-between;margin-top:8px'},h('span',{class:'tag '+(!on?'bad':pw>.4?'ok':'')},!on?'off':pw>.4?'powering':'no load'),
@@ -394,9 +397,9 @@ ports:{t:'Ports',i:'port',make(){
    tb.replaceChildren(...S.ports.map((p,i)=>{
     const sp=select([[0,'Automatic'],[1,'1 Gb/s only'],[2,'100 Mb/s full'],[3,'100 Mb/s half'],[4,'10 Mb/s full'],[5,'10 Mb/s half']],p.spd,{onchange:e=>{e.target.blur();post('/api/speed?p='+(i+1)+'&v='+e.target.value)}});
     const up=S.c.uplink===i+1;
-    return h('tr',null,h('td',null,i+1,up?[' ',h('span',{class:'tag'},'uplink')]:null),
+    return h('tr',null,h('td',null,pn(i),up?[' ',h('span',{class:'tag'},'uplink')]:null),
      h('td',{class:'l'},h('button',{title:'Rename',onclick:()=>rename(i)},pname(i))),h('td',{class:'l'},linkTag(p)),h('td',null,learned[i]),
-     h('td',{class:'c'},sp),h('td',{class:'c'},toggle(p.en,()=>setPort(i,!p.en),'Port '+(i+1))))}));
+     h('td',{class:'c'},sp),h('td',{class:'c'},toggle(p.en,()=>setPort(i,!p.en),'Port '+pn(i))))}));
   }};
  api('/api/mac').then(m=>{learned.fill(0);m.forEach(e=>{if(e.p)learned[e.p-1]++});v.update()}).catch(()=>{});
  return v;
@@ -412,7 +415,7 @@ stats:{t:'Statistics',i:'chart',make(){
     table(['Port',['Name','l'],'Received','Sent','RX packets','TX packets','RX errors','TX dropped'],tb))),
   update(){
    tb.replaceChildren(...S.ports.map((p,i)=>{const c=minus(p,i);
-    return h('tr',null,h('td',null,i+1),h('td',{class:'l'},pname(i)),h('td',null,fmt(c.rx,'B')),h('td',null,fmt(c.tx,'B')),
+    return h('tr',null,h('td',null,pn(i)),h('td',{class:'l'},pname(i)),h('td',null,fmt(c.rx,'B')),h('td',null,fmt(c.tx,'B')),
      h('td',null,c.rxp.toLocaleString('en')),h('td',null,c.txp.toLocaleString('en')),h('td',null,c.err),h('td',null,c.drop))}));
    traffic.update();
   }};
@@ -450,7 +453,7 @@ vlan:{t:'VLAN',i:'vlan',cfg:1,make(C){
  function draw(){
   body.replaceChildren(...[
    h('div',{class:'card'},h('h2',null,h('span',{class:'row'},toggle(on,()=>{on=on?0:1;draw()},'VLANs on'),on?'VLANs on':'VLANs off (all ports together)'),h('button',{onclick:add},'+ New VLAN')),
-    table(['VLAN',['Name','l'],...pvid.map((_,i)=>[i<8?i+1:'UP'+(i-7),'c']),''],h('tbody',null,
+    table(['VLAN',['Name','l'],...pvid.map((_,i)=>[pn(i),'c']),''],h('tbody',null,
      list.map(v=>h('tr',null,h('td',null,h('b',null,v.id)),
       h('td',{class:'l'},h('input',{value:v.n,maxlength:11,onchange:e=>v.n=e.target.value})),
       pvid.map((_,i)=>h('td',{class:'c'},h('button',{class:'cell '+state(v,i),title:pname(i),onclick:()=>cycle(v,i)},state(v,i)))),
@@ -484,13 +487,13 @@ mac:{t:'MAC table',i:'mac',make(){
 
 mirror:{t:'Mirroring',i:'mirror',cfg:1,make(C){
  const m=C.mir,chip=i=>S.ports[i].chip;
- const dst=select([[0,'Off'],...S.ports.map((p,i)=>[i+1,(i+1)+' · '+pname(i)])],m.dst,{onchange:()=>draw()});
+ const dst=select([[0,'Off'],...S.ports.map((p,i)=>[i+1,pn(i)+' · '+pname(i)])],m.dst,{onchange:()=>draw()});
  const dir=select([[3,'Received and sent'],[1,'Received only'],[2,'Sent only']],m.dir||3);
  const boxes=S.ports.map((p,i)=>h('input',{type:'checkbox',checked:!!(m.src>>i&1)}));
  const src=h('div',{class:'row'});
  function draw(){
   const d=+dst.value-1;
-  src.replaceChildren(...boxes.map((b,i)=>{const ok=d>=0&&i!==d&&chip(i)===chip(d);b.disabled=!ok;if(!ok)b.checked=false;return h('label',{class:'tag',style:ok?'':'opacity:.4'},b,' '+(i+1)+' · '+pname(i))}));
+  src.replaceChildren(...boxes.map((b,i)=>{const ok=d>=0&&i!==d&&chip(i)===chip(d);b.disabled=!ok;if(!ok)b.checked=false;return h('label',{class:'tag',style:ok?'':'opacity:.4'},b,' '+pn(i)+' · '+pname(i))}));
  }
  draw();
  return {el:h('div',null,head('Mirroring','Copies the traffic of one or more ports to another, to analyse it with a PC.'),
@@ -504,7 +507,7 @@ iso:{t:'Isolation',i:'iso',cfg:1,make(C){
  const groups=[0,1].map(c=>S.ports.map((p,i)=>i).filter(i=>S.ports[i].chip===c)).filter(g=>g.length);
  return {el:h('div',null,head('Port isolation','Choose which ports can talk to each other. A tick means “can send to”.'),
    h('div',{class:'cols'},groups.map((g,n)=>h('div',{class:'card'},h('h2',null,'Group '+(n+1)),
-    table(['from \\ to',...g.map(i=>[i+1,'c'])],h('tbody',null,g.map(i=>h('tr',null,h('td',null,(i+1)+' · '+pname(i)),g.map(j=>h('td',{class:'c'},i===j?'·':h('input',{type:'checkbox',checked:!(block[i]>>j&1),'aria-label':'from '+(i+1)+' to '+(j+1),onchange:e=>{if(e.target.checked)block[i]&=~(1<<j);else block[i]|=1<<j}})))))))))),
+    table(['from \\ to',...g.map(i=>[pn(i),'c'])],h('tbody',null,g.map(i=>h('tr',null,h('td',null,pn(i)+' · '+pname(i)),g.map(j=>h('td',{class:'c'},i===j?'·':h('input',{type:'checkbox',checked:!(block[i]>>j&1),'aria-label':'from '+(i+1)+' to '+(j+1),onchange:e=>{if(e.target.checked)block[i]&=~(1<<j);else block[i]|=1<<j}})))))))))),
    h('p',{class:'note'},'Applies between ports of the same group (same chip). To separate ports of different groups use VLANs.'),
    h('button',{class:'pri',onclick:()=>post('/api/iso','m='+block.map(x=>x.toString(16)).join(',')).then(t=>{if(t==='ok')toast('Saved')})},'Apply'))};
 }},
@@ -515,7 +518,7 @@ band:{t:'Bandwidth and storms',i:'band',cfg:1,make(C){
  const all=a=>a.map(x=>Math.min(1000,Math.max(0,x.value|0))).join(',');
  const saved=t=>{if(t==='ok')toast('Saved')};
  return {el:h('div',null,head('Bandwidth and storms','Speed limits per port and protection from traffic floods. 0 = no limit.'),
-   h('div',{class:'card'},h('h2',null,'Limits per port (Mb/s)'),table(['Port',['Name','l'],'Incoming','Outgoing'],h('tbody',null,S.ports.map((p,i)=>h('tr',null,h('td',null,i+1),h('td',{class:'l'},pname(i)),h('td',null,inp[i]),h('td',null,out[i]))))),
+   h('div',{class:'card'},h('h2',null,'Limits per port (Mb/s)'),table(['Port',['Name','l'],'Incoming','Outgoing'],h('tbody',null,S.ports.map((p,i)=>h('tr',null,h('td',null,pn(i)),h('td',{class:'l'},pname(i)),h('td',null,inp[i]),h('td',null,out[i]))))),
     h('p',{class:'note'},'Take care not to limit too much the port you are managing the switch from.'),h('button',{class:'pri',onclick:()=>post('/api/rate','in='+all(inp)+'&out='+all(out)).then(saved)},'Apply limits')),
    h('div',{class:'card'},h('h2',null,'Storm control (Mb/s per port)'),h('div',{class:'form'},h('label',null,'Broadcast',storm[0]),h('label',null,'Multicast',storm[1]),h('label',null,'Unknown destination',storm[2])),
     h('button',{class:'pri',onclick:()=>post('/api/storm','v='+all(storm)).then(saved)},'Apply')))};
@@ -524,7 +527,7 @@ band:{t:'Bandwidth and storms',i:'band',cfg:1,make(C){
 eee:{t:'EEE saving',i:'leaf',cfg:1,make(C){
  let m=C.eee;const box=h('div',{class:'ports8'});
  const send=v=>{m=v;draw();post('/api/eee','m='+m)};
- function draw(){box.replaceChildren(...S.ports.map((p,i)=>h('div',{class:'pcard'},h('header',null,h('b',null,(i+1)+' · '+pname(i)),toggle(m>>i&1,()=>send(m^(1<<i)),'EEE port '+(i+1))),h('div',{style:'margin-top:8px'},linkTag(p)))))}
+ function draw(){box.replaceChildren(...S.ports.map((p,i)=>h('div',{class:'pcard'},h('header',null,h('b',null,pn(i)+' · '+pname(i)),toggle(m>>i&1,()=>send(m^(1<<i)),'EEE port '+pn(i))),h('div',{style:'margin-top:8px'},linkTag(p)))))}
  draw();
  return {el:h('div',null,head('Energy saving (802.3az)','The link rests when there is no traffic. With some devices it can be unstable.'),
    h('div',{class:'row',style:'margin-bottom:14px'},h('button',{onclick:()=>send(1023)},'Turn on everywhere'),h('button',{onclick:()=>send(0)},'Turn off everywhere')),box)};
@@ -545,8 +548,8 @@ unifi:{t:'UniFi',i:'cloud',make(){
 }},
 
 system:{t:'System',i:'gear',cfg:1,make(C){
- const c=S.c,f={dhcp:select([[1,'Automatic (DHCP)'],[0,'Fixed address']],c.dhcp),ip:h('input',{value:c.ip}),mask:h('input',{value:c.mask}),gw:h('input',{value:c.gw})};
- const uplink=select(S.ports.map((p,i)=>[i+1,(i+1)+' · '+pname(i)]),c.uplink);
+ const c=S.c,f={host:h('input',{value:S.host,maxlength:19}),dhcp:select([[1,'Automatic (DHCP)'],[0,'Fixed address']],c.dhcp),ip:h('input',{value:c.ip}),mask:h('input',{value:c.mask}),gw:h('input',{value:c.gw})};
+ const uplink=select(S.ports.map((p,i)=>[i+1,pn(i)+' · '+pname(i)]),c.uplink);
  const p1=h('input',{type:'password',autocomplete:'new-password'}),p2=h('input',{type:'password',autocomplete:'new-password'});
  const swp=v=>select([[255,'Automatic'],...[5,6,7].map(n=>[n,'chip port '+n])],v);
  const l0=swp(C.set[0]),l1=swp(C.set[1]),cpu=select([[255,'Automatic'],...[0,1].flatMap(ch=>[5,6,7].map(n=>[ch*16+n,'chip '+ch+', port '+n]))],C.set[2]);
@@ -560,8 +563,8 @@ system:{t:'System',i:'gear',cfg:1,make(C){
  }
  return {el:h('div',null,head('System','Management address, access and tuning.'),
    h('div',{class:'cols'},
-    h('div',{class:'card'},h('h2',null,'Management network'),h('div',{class:'form'},h('label',null,'Mode',f.dhcp),h('label',null,'IP address',f.ip),h('label',null,'Netmask',f.mask),h('label',null,'Gateway',f.gw),h('label',null,'Uplink port',uplink)),
-     h('button',{class:'pri',onclick:()=>post('/api/settings',Object.entries(f).map(([k,e])=>k+'='+e.value).join('&')+'&uplink='+uplink.value)},'Save'),
+    h('div',{class:'card'},h('h2',null,'Management network'),h('p',{style:'margin:0 0 12px'},'Address in use: ',h('b',null,S.ip),' · netmask '+S.mask+' · gateway '+S.gw+(c.dhcp?' (from DHCP)':'')),h('div',{class:'form'},h('label',null,'Switch name',f.host),h('label',null,'Mode',f.dhcp),h('label',null,'Fixed IP address',f.ip),h('label',null,'Fixed netmask',f.mask),h('label',null,'Fixed gateway',f.gw),h('label',null,'Uplink port',uplink)),
+     h('button',{class:'pri',onclick:()=>post('/api/settings',Object.entries(f).map(([k,e])=>k+'='+encodeURIComponent(e.value)).join('&')+'&uplink='+uplink.value)},'Save'),
      h('p',{class:'note'},'The network changes at the next restart. With DHCP, if nobody answers within 30 seconds the switch uses the fixed address written here.')),
     h('div',{class:'card'},h('h2',null,'Password'),h('div',{class:'form'},h('label',null,'New password (6–23 characters, no spaces)',p1),h('label',null,'Repeat it',p2)),
      h('button',{class:'pri',onclick:()=>changePassword(p1.value,p2.value,toast)},'Change password'),
@@ -570,7 +573,7 @@ system:{t:'System',i:'gear',cfg:1,make(C){
     h('div',{class:'form'},h('label',null,'Link between the chips, on chip 0',l0),h('label',null,'Link between the chips, on chip 1',l1),h('label',null,'Management processor',cpu)),
     h('button',{onclick:()=>post('/api/internal','v='+l0.value+','+l1.value+','+cpu.value).then(()=>go('system'))},'Save')),
    h('div',{class:'card'},h('h2',null,'Port map'),h('p',{class:'note',style:'margin:0 0 12px'},'If plugging in a cable lights up the wrong port on the dashboard, fix it here.'),
-    table(['Front port','Chip','Chip socket'],h('tbody',null,map.map((m,i)=>h('tr',null,h('td',null,i<8?i+1:'UP'+(i-7)),h('td',null,m.chip),h('td',null,m.sp))))),h('button',{onclick:saveMap},'Save map')),
+    table(['Front port','Chip','Chip socket'],h('tbody',null,map.map((m,i)=>h('tr',null,h('td',null,pn(i)),h('td',null,m.chip),h('td',null,m.sp))))),h('button',{onclick:saveMap},'Save map')),
    moduleCard(),
    h('div',{class:'card'},h('h2',null,'Restart and reset'),h('div',{class:'row'},h('button',{onclick:reboot},icon('cycle'),'Restart management'),
      h('button',{class:'bad',onclick:()=>{if(confirm('Erase all settings? Password and address go back to the initial ones.'))post('/api/defaults')}},'Factory settings')),
@@ -624,7 +627,8 @@ async function cmd(...lines){
 const keep=async(...lines)=>{const good=await cmd(...lines);if(good&&await cmd2('save'))toast('Saved');return good};
 const cmd2=async l=>(await post('/api/cmd',l,1)).startsWith('saved');
 const mask=s=>{let m=0;if(s==='all')return 1023;for(const x of s.split(',')){const [a,b]=x.split('-').map(Number);for(let i=a;i<=(b||a);i++)if(i)m|=1<<i-1}return m};
-const plist=m=>[...Array(10).keys()].filter(i=>m>>i&1).map(i=>i+1).join(',');
+const plist=m=>[...Array(10).keys()].filter(i=>m>>i&1).map(i=>i+1).join(',');    /* for commands */
+const llist=m=>[...Array(10).keys()].filter(i=>m>>i&1).map(pn).join(', ');        /* for people */
 async function features(){
  const F={loop:'off',jumbo:'default',igmp:'off',on:0,off:0,qos:['off'],prio:Array(10).fill(0),lag:[],acl:{},seen:0,blocked:0,lacp:0,cable:''};
  for(const l of (await api('/api/feat',{raw:1})).split(/\r?\n/)){
@@ -642,7 +646,7 @@ async function features(){
  return F;
 }
 const checks=m=>S.ports.map((p,i)=>h('input',{type:'checkbox',checked:!!(m>>i&1)}));
-const boxed=b=>h('div',{class:'row'},b.map((x,i)=>h('label',{class:'tag'},x,' '+(i+1)+' · '+pname(i))));
+const boxed=b=>h('div',{class:'row'},b.map((x,i)=>h('label',{class:'tag'},x,' '+pn(i)+' · '+pname(i))));
 const picked=b=>b.reduce((s,x,i)=>s|(x.checked?1<<i:0),0);
 const card=(title,...kids)=>h('div',{class:'card'},h('h2',null,title),kids);
 
@@ -663,13 +667,13 @@ SCREENS.links={t:'Links',i:'port',feat:1,make(F){
   const apply=()=>{const m=b.reduce((s,x,n)=>s|(x.checked?1<<can[n]:0),0);keep(...(mode.value==='off'?g.m?['lag off '+plist(g.m)]:[]:['lag '+(plist(m)||'none')+' '+mode.value])).then(()=>go('links'))};
   return h('div',null,h('p',{class:'note'},'Group of chip '+c),h('div',{class:'row'},b.map((x,n)=>h('label',{class:'tag'},x,' '+(can[n]+1)+' · '+pname(can[n]),F.lacp>>can[n]&1?' ✓':'')),mode,h('button',{class:'pri',onclick:apply},'Apply')));
  });
- const where=(F.seen?'Loop seen on ports '+plist(F.seen)+'. ':'')+(F.blocked?'Ports turned off: '+plist(F.blocked)+'. ':'')+(F.between?'Loop between the two chips.':'');
+ const where=(F.seen?'Loop seen on ports '+llist(F.seen)+'. ':'')+(F.blocked?'Ports turned off: '+llist(F.blocked)+'. ':'')+(F.between?'Loop between the two chips.':'');
  return {el:h('div',null,head('Links','Loop protection, aggregation, jumbo frames, flow control and multicast.'),
   h('div',{class:'cols'},
    card('Loop detection',h('div',{class:'form'},h('label',null,'If a cable closes the network on itself',loop)),h('button',{class:'pri',onclick:()=>keep('loop '+loop.value)},'Save'),h('p',{class:'note'},where||'No loop detected.')),
    card('Jumbo frames and multicast',h('div',{class:'form'},h('label',null,'Jumbo frame',jumbo),h('label',null,'IGMP/MLD snooping',igmp)),h('button',{class:'pri',onclick:()=>keep('jumbo '+jumbo.value,'igmp '+igmp.value)},'Save'))),
   card('Port aggregation',groups,h('p',{class:'note'},'Two to four ports of the same chip. With LACP a ✓ marks the ports joined right now. Configure the other device before plugging in the second cable.')),
-  card('Flow control',h('div',{class:'form'},flow.map((s,i)=>h('label',null,(i+1)+' · '+pname(i),s))),h('button',{class:'pri',onclick:saveFlow},'Apply')))};
+  card('Flow control',h('div',{class:'form'},flow.map((s,i)=>h('label',null,pn(i)+' · '+pname(i),s))),h('button',{class:'pri',onclick:saveFlow},'Apply')))};
 }};
 
 SCREENS.qos={t:'QoS',i:'chart',feat:1,make(F){
@@ -679,7 +683,7 @@ SCREENS.qos={t:'QoS',i:'chart',feat:1,make(F){
  const apply=()=>keep('qos '+mode.value+(mode.value==='off'?'':(dot.checked?' dot1p':'')+(dscp.checked?' dscp':'')),...prio.map((s,i)=>+s.value!==F.prio[i]?'prio '+(i+1)+' '+s.value:null).filter(Boolean));
  return {el:h('div',null,head('Quality of service','Four queues per port: higher priority goes first.'),
   card('Queues',h('div',{class:'form'},h('label',null,'Mode',mode)),h('div',{class:'row'},h('label',{class:'tag'},dot,' Honour 802.1p priority'),h('label',{class:'tag'},dscp,' Honour DSCP'))),
-  card('Priority of incoming traffic (0 = normal, 7 = highest)',h('div',{class:'form'},prio.map((s,i)=>h('label',null,(i+1)+' · '+pname(i),s))),h('button',{class:'pri',onclick:apply},'Apply'),
+  card('Priority of incoming traffic (0 = normal, 7 = highest)',h('div',{class:'form'},prio.map((s,i)=>h('label',null,pn(i)+' · '+pname(i),s))),h('button',{class:'pri',onclick:apply},'Apply'),
    h('p',{class:'note'},'Port priority applies between ports of the same chip; crossing the two chips needs 802.1p tags or DSCP.')))};
 }};
 
@@ -716,7 +720,7 @@ SCREENS.cable={t:'Cable test',i:'cycle',feat:1,make(F){
  }
  show(F.cable);
  return {el:h('div',null,head('Cable test','Looks for breaks and short circuits. The port link drops for a few seconds.'),
-  card('Port',h('div',{class:'row'},S.ports.map((p,i)=>h('button',{disabled:i+1===S.c.uplink,onclick:()=>test(i+1)},(i+1)+' · '+pname(i))))),card('Result',out,h('p',{class:'note'},'The distance is approximate. The readings have not yet been compared with a real cable.')))};
+  card('Port',h('div',{class:'row'},S.ports.map((p,i)=>h('button',{disabled:i+1===S.c.uplink,onclick:()=>test(i+1)},pn(i)+' · '+pname(i))))),card('Result',out,h('p',{class:'note'},'The distance is approximate. The readings have not yet been compared with a real cable.')))};
 }};
 
 function moduleCard(){

@@ -85,7 +85,7 @@ static void shut(struct conn *c)
     drop(c);
 }
 
-void web_open(uint8_t sock)
+SEAM void web_open(uint8_t sock)
 {
     int i;
     struct conn *c = find(sock);
@@ -244,6 +244,7 @@ static const char *password(const struct conn *c)
 
 static const char *settings(const char *b)
 {
+    char host[sizeof(cfg.host)];
     long n;
 
     if (ip_value(b, "ip", cfg.ip) || ip_value(b, "mask", cfg.mask) ||
@@ -251,6 +252,8 @@ static const char *settings(const char *b)
         config_load();
         return "invalid IP address";
     }
+    if (query(b, "host", host, sizeof(host)))
+        host_set(host);
     cfg.dhcp = num_value(b, "dhcp", cfg.dhcp) != 0;
     cfg.unifi = num_value(b, "unifi", cfg.unifi) != 0;
     cfg.poe_save = num_value(b, "keep", cfg.poe_save) != 0;
@@ -657,7 +660,7 @@ static void route(struct conn *c)
         c->text = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 }
 
-void web_input(uint8_t sock, const uint8_t *p, int len)
+SEAM void web_input(uint8_t sock, const uint8_t *p, int len)
 {
     struct conn *c = find(sock);
 
@@ -744,9 +747,9 @@ static int status_piece(int step)
         int ad, ok, fail, http, vlan;
         unifi_json(&ad, &ok, &fail, &http, &vlan);
         add("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
-        add("{\"fw\":\"%s\",\"up\":%lu,\"mac\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"ip\":\"" IPF "\",",
+        add("{\"fw\":\"%s\",\"up\":%lu,\"mac\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"ip\":\"" IPF "\",\"mask\":\"" IPF "\",\"gw\":\"" IPF "\",\"host\":\"%s\",",
             FW_VERSION, (unsigned long)(ms_now / 1000),
-            net.mac[0], net.mac[1], net.mac[2], net.mac[3], net.mac[4], net.mac[5], IPA(net.ip));
+            net.mac[0], net.mac[1], net.mac[2], net.mac[3], net.mac[4], net.mac[5], IPA(net.ip), IPA(net.mask), IPA(net.gw), cfg.host);
         add("\"poeok\":%u,\"dv\":%u,\"dw\":%u,\"defpass\":%u,", poe.valid, poe.dv, poe_total_dw(),
             password_is_default());
         add("\"pend\":%ld,\"u\":{\"ad\":%d,\"ok\":%d,\"fail\":%d,\"http\":%d,\"vlan\":%d},",
@@ -969,7 +972,7 @@ static int sending(void)
     return 0;
 }
 
-void web_poll(void)
+SEAM void web_poll(void)
 {
     static uint32_t due;
     int i;

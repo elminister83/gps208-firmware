@@ -280,6 +280,9 @@ void WCHNET_MainTask(void)
 }
 
 extern void l2_rx(const uint8_t *frame, uint16_t len);    /* src/lacp.c */
+#ifdef DIAG
+volatile uint32_t eth_stat[5];     /* received, bad, last error bits, sent, send errors */
+#endif
 
 /* GPS208: PB4 and PB7 are wired to a switch chip, the library's LEDs stay off them. */
 void ETH_LedLinkSet( uint8_t mode ) { (void)mode; }
@@ -491,6 +494,13 @@ void WCHNET_ETHIsr( void )
 				(RB_ETH_ESTAT_BUFER | RB_ETH_ESTAT_RXCRCER | RB_ETH_ESTAT_RXNIBBLE | RB_ETH_ESTAT_RXMORE))
 		{
 			printf("err\r\n");
+#ifdef DIAG
+			eth_stat[1]++;
+			eth_stat[2] = estat_regval;
+#endif
+			/* GPS208: left set, these would drop every frame from then on */
+			R8_ETH_ESTAT |= estat_regval & (RB_ETH_ESTAT_BUFER | RB_ETH_ESTAT_RXCRCER |
+					RB_ETH_ESTAT_RXNIBBLE | RB_ETH_ESTAT_RXMORE);
 			return;
 		}	
 						
@@ -504,6 +514,9 @@ void WCHNET_ETHIsr( void )
                 DMARxDescToGet->Status &= ~ETH_DMARxDesc_FL;
                 DMARxDescToGet->Status |= ((R16_ETH_ERXLN+4)<<ETH_DMARxDesc_FrameLengthShift);
 				  
+#ifdef DIAG
+                eth_stat[0]++;
+#endif
                 /* GPS208: LACP frames are read here, the library drops them */
                 l2_rx((const uint8_t *)DMARxDescToGet->Buffer1Addr, R16_ETH_ERXLN);
                 /* Update the ETHERNET DMA global Rx descriptor with next Rx descriptor */
@@ -515,6 +528,9 @@ void WCHNET_ETHIsr( void )
     }
     if(eth_irq_flag & RB_ETH_EIR_TXIF)                                //send completed
     {
+#ifdef DIAG
+        eth_stat[3]++;
+#endif
         DMATxDescToSet->Status &= ~ETH_DMATxDesc_OWN;
         R8_ETH_EIR = RB_ETH_EIR_TXIF;
     }
@@ -525,6 +541,9 @@ void WCHNET_ETHIsr( void )
     }
     if(eth_irq_flag & RB_ETH_EIR_TXERIF)                              //send error
     {
+#ifdef DIAG
+        eth_stat[4]++;
+#endif
         DMATxDescToSet->Status &= ~ETH_DMATxDesc_OWN;
         R8_ETH_EIR = RB_ETH_EIR_TXERIF;
     }

@@ -5,6 +5,7 @@
  * unit keeps the behaviour the switches start with on their own.
  */
 #include <string.h>
+#include "CH57x_common.h"
 #include "app.h"
 
 #define REG_MAGIC           0x13C2
@@ -23,10 +24,56 @@ struct port_stat ports[NPORTS];
 
 static void restore(void);
 
+/* The network chips are held by a line of this processor: PB23 or PB22, the two
+ * wires the "phy" command drives, and it was found to clear the switches. They
+ * are pulsed together. Without the pulse the RTL8201F gives the switch no clock. */
+static void chips_reset(void)
+{
+    GPIOB_ResetBits(GPIO_Pin_23 | GPIO_Pin_22);
+    GPIOB_ModeCfg(GPIO_Pin_23 | GPIO_Pin_22, GPIO_ModeOut_PP_5mA);
+    delay_us(50000);
+    GPIOB_ModeCfg(GPIO_Pin_23, GPIO_ModeIN_Floating);
+    GPIOB_ModeCfg(GPIO_Pin_22, GPIO_ModeIN_PU);
+}
+
+static void serdes(int c, uint16_t data, uint16_t addr)
+{
+    smi_write(c, 0x6602, data);
+    smi_write(c, 0x6601, addr);
+    smi_write(c, 0x6600, 0x00C0);
+}
+
+/* The two ports inside each chip, off after reset: SGMII at 1000 Mbit/s to the
+ * other chip and, on the first chip only, MII at 10 Mbit/s to the RTL8201F and so
+ * to this processor. A link forced on a port with nothing behind it fills the
+ * chip's buffers, and with flow control the whole network stops. */
+static void links_up(int c)
+{
+    static const uint16_t init[8][2] = {
+        { 0x04D7, 0x0480 }, { 0xF994, 0x0481 }, { 0x31A2, 0x0482 }, { 0x6960, 0x0483 },
+        { 0x9728, 0x0484 }, { 0x9D85, 0x0423 }, { 0xD810, 0x0424 }, { 0x83F2, 0x002E },
+    };
+    int i;
+
+    smi_write(c, 0x13C3, c ? 0 : 2);
+    smi_write(c, 0x13C4, c ? 0 : 0x1014);
+    for (i = 0; i < 8; i++)
+        serdes(c, init[i][0], init[i][1]);
+    smi_write(c, 0x1D11, 0x1540);
+    smi_write(c, 0x1305, 0x0090);
+    serdes(c, 0x7106, 0x0003);
+    smi_write(c, 0x1D11, 0x7740);
+    smi_write(c, 0x1311, 0x1076);
+}
+
 void sw_init(void)
 {
-    int c, id;
+    int c, id, i;
 
+    chips_reset();
+    /* they take a while to answer */
+    for (i = 0; i < 20 && (smi_probe(0) < 0 || smi_probe(1) < 0); i++)
+        delay_us(50000);
     for (c = 0; c < 2; c++) {
         id = smi_probe(c);
         if (id < 0)
@@ -35,6 +82,7 @@ void sw_init(void)
             log_printf("switch %d: chip id %04x\r\n", c, id);
             /* leave the registers unlocked for the status reads */
             smi_write(c, REG_MAGIC, 0x0249);
+            links_up(c);
         }
     }
     restore();
@@ -200,8 +248,36 @@ static uint64_t mib_read(int c, int port, int idx)
     return r;
 }
 
+#ifdef DIAG
+uint32_t sw_mib(int c, int port, int idx) { return (uint32_t)mib_read(c, port, idx); }
+#endif
+
+/* A switch chip can still be starting when this program first asks for it
+ * (seen on the GPS208): the missing ones are asked again. */
+static void retry(void)
+{
+    static uint32_t when;
+    int c, id, found = 0;
+
+    if ((smi_present(0) && smi_present(1)) || ms_now - when < 2000)
+        return;
+    when = ms_now;
+    for (c = 0; c < 2; c++) {
+        if (smi_present(c) || (id = smi_probe(c)) < 0)
+            continue;
+        log_printf("switch %d: chip id %04x\r\n", c, id);
+        smi_write(c, REG_MAGIC, 0x0249);
+        links_up(c);
+        found = 1;
+    }
+    if (found) {
+        restore();
+        sw_boot_apply();
+    }
+}
+
 /* One port per call, so the network is never kept waiting. */
-void sw_poll(void)
+SEAM void sw_poll(void)
 {
     static uint32_t last;
     static int i;
@@ -211,6 +287,7 @@ void sw_poll(void)
     if (ms_now - last < 200)
         return;
     last = ms_now;
+    retry();
     i = (i + 1) % NPORTS;
     s = &ports[i];
     c = map_chip(i);

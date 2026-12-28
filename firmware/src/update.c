@@ -33,7 +33,7 @@ const char *fw_check(uint32_t len, uint32_t crc)
     return 0;
 }
 
-void fw_apply(uint32_t len)
+SEAM void fw_apply(uint32_t len)
 {
     struct fw_record r = { RECORD_MAGIC, len, crc32_buf((const void *)STAGE_ADDR, len), 0 };
 

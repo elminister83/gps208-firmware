@@ -83,8 +83,8 @@ void sw_internal(int c, int *link, int *cpu)
             continue;
         if ((v & 3) == 2 && cfg.link_port[c] == 0xFF && *link < 0 && p != *cpu)
             *link = p;      /* 1000 Mbit/s: the other switch chip */
-        else if ((v & 3) == 1 && cfg.cpu_port == 0xFF && *cpu < 0)
-            *cpu = p;       /* 100 Mbit/s: the RTL8201F */
+        else if ((v & 3) <= 1 && cfg.cpu_port == 0xFF && *cpu < 0)
+            *cpu = p;       /* 10 or 100 Mbit/s: the RTL8201F */
     }
 }
 

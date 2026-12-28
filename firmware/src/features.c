@@ -543,7 +543,7 @@ void features_apply(int what)
         apply_acl();
 }
 
-void features_poll(void)
+SEAM void features_poll(void)
 {
     static uint32_t last;
 
