@@ -111,6 +111,17 @@ int poe_port_on(int port)
     return port >= 1 && port <= NPOE && (poe.mask & (0x80 >> (port - 1))) != 0;
 }
 
+/* what was last asked for, which the reply of the controller trails; a port
+ * being power cycled counts as on, because it is about to come back */
+int poe_port_wanted(int port)
+{
+    if (port < 1 || port > NPOE)
+        return 0;
+    if (cycle_at[port - 1])
+        return 1;
+    return ((want_set ? want : poe.mask) & (0x80 >> (port - 1))) != 0;
+}
+
 void poe_set(int port, int on)
 {
     uint8_t bit;

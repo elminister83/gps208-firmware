@@ -23,7 +23,7 @@ parte: entrambi continuano a funzionare mentre questo programma si riavvia.
 | Switching | 8 VLAN, VLAN di gestione a scelta, aggregazione LACP e statica, IGMP/MLD snooping, jumbo frame, controllo di flusso, rilevamento anelli |
 | Traffico | QoS, regole ACL, mirroring, isolamento, limiti di banda, tempeste, EEE |
 | Gestione | pagina web, console seriale con salvataggio e ripristino, aggiornamento dal browser |
-| UniFi | adozione come US8P150 (provata solo con un controller simulato) |
+| UniFi | adozione come US8P150 (provata con un controller vero, Network 10.6.109, col firmware nell'emulatore) |
 
 **Lingua:** tutta l'interfaccia (pagina web, console seriale e script seriale) è in
 **inglese**, come il codice. Alcune note del progetto sono in italiano.

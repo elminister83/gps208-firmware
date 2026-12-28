@@ -191,7 +191,7 @@ uint8_t uh_apply(void)
         }
         if (i < UF_NPOE) {
             int on = en && !((uf_plan.poe_off >> i) & 1);
-            if (on != poe_port_on(i + 1))
+            if (on != poe_port_wanted(i + 1))
                 poe_set(i + 1, on);
         }
     }

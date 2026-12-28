@@ -23,7 +23,7 @@ controller, so both keep working while this program restarts.
 | Switching | 8 VLANs, selectable management VLAN, LACP and static aggregation, IGMP/MLD snooping, jumbo frames, flow control, loop detection |
 | Traffic | QoS, ACL rules, mirroring, port isolation, rate limit, storm control, EEE |
 | Management | web interface, serial console with backup and restore, firmware update from the browser |
-| UniFi | adoption as a US8P150 (tried only against a simulated controller) |
+| UniFi | adoption as a US8P150 (tried with a real controller, Network 10.6.109, with the firmware running in the emulator) |
 
 **Language:** the whole interface (web page, serial console and serial script) is in
 **English**, and so is the source code. Some of the project notes are in Italian.

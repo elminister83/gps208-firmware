@@ -1216,6 +1216,15 @@ def test_unifi(s):
     c.answer(reply({"_type": "cmd", "cmd": "power-cycle", "port": 2}, key, True))
     check("power-cycle command", s.poe_tx.startswith("write:"), s.poe_tx)
 
+    # off asked for while that cycle is still running: it must not come back on
+    s.poe_reply("0.0,0.0,0.0,3.2,0.0,0.0,0.0,0.0,53.7,bf", c.ms)    # port 2 is off for now
+    c.inform()
+    c.answer(reply({"_type": "setparam", "mgmt_cfg": "cfgversion=b2b2\n", "system_cfg": "switch.port.2.poe=shutdown\n"}, key, True))
+    s.at(c.ms + 10000)
+    s.m.call("poe_poll")
+    last = int([w for w in s.poe_tx.split() if w.startswith("write:")][-1][6:], 16)
+    check("off during a power cycle stays off", not last & 0x40, s.poe_tx)
+
     a, b = sw.chips
     check("offers LACP and loop protection", doc["switch_caps"] == {"feature_caps": 0x102000, "max_aggregate_sessions": 2, "vlan_caps": 7}, doc.get("switch_caps"))
     c.inform()

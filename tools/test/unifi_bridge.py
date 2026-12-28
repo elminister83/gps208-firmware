@@ -7,15 +7,18 @@ hardware: the controller sees a US8P150 with MAC 54:14:a7:00:00:01.
 The simulated flash (with the adoption key) is kept in local/, so the device
 stays adopted between runs. Delete local/unifi-bridge.flash to start again.
 """
+import json
 import pathlib
 import re
 import socket
 import sys
 import time
+import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fakeswitch import Switch
-from test_fw import Sim, command
+from test_fw import DEFAULT_KEY, Sim, cbc, command
 from m0 import u16, u32, u64
 
 SAVED = pathlib.Path(__file__).resolve().parents[2] / "local" / "unifi-bridge.flash"
@@ -42,7 +45,8 @@ def main():
         sim.m.store(sim.m.addr("ports") + 48 * i + 2, 1, 1)
 
     if SAVED.exists():
-        sim.m.flash[:] = SAVED.read_bytes()
+        # only what the firmware saved: the program is the one just built
+        sim.m.flash[0x3D800:] = SAVED.read_bytes()[0x3D800:]
         sim.m.call("config_load")
         say("simulated flash read back")
     else:
@@ -53,7 +57,7 @@ def main():
 
     start = time.time()
     total = [[0] * 4 for _ in range(10)]
-    last, seen_log, state = start, len(sim.log), None
+    last, seen_log, state, writes = start, len(sim.log), None, 0
     while True:
         now = time.time()
         dt, last = now - last, now
@@ -62,6 +66,9 @@ def main():
 
         # the PoE controller: a port switched off draws nothing
         written = re.findall(r"write:([0-9A-Fa-f]{1,2})", sim.poe_tx)
+        if len(written) != writes:
+            say("PoE controller told: " + " ".join(written[writes:]))
+            writes = len(written)
         mask = int(written[-1], 16) if written else 0xFF       # bit 7 is port 1
         base = sim.m.addr("ports")
         enabled = []
@@ -125,12 +132,39 @@ def exchange(sim, address, port):
         sim.m.call("unifi_tcp_event", 3, 0x40)          # timed out
         return
     say(f"inform {len(request)} bytes -> {reply.split(bytes([13]))[0].decode('latin1')}, {len(reply)} bytes")
+    describe(sim, reply)
     for k in range(0, len(reply), 536):
         part = reply[k:k + 536]
         sim.m.write(0x20008000, part)
         sim.m.call("unifi_tcp_data", 0x20008000, len(part), limit=400_000_000)
     if closed:
         sim.m.call("unifi_tcp_event", 3, 0x10)          # disconnected
+
+
+def describe(sim, reply):
+    """what the controller asked for: type, command and port lines, never keys"""
+    frame = reply.partition(b"\r\n\r\n")[2]
+    if frame[:4] != b"TNBU":
+        return
+    flags = int.from_bytes(frame[14:16], "big")
+    key = sim.m.read(sim.m.addr("uf_state") + 16, 16)
+    try:
+        if flags & 8:
+            data = AESGCM(key).decrypt(frame[16:32], frame[40:], frame[:40])
+        else:
+            data = cbc(key if any(key) else DEFAULT_KEY, frame[16:32], frame[40:], False)
+            data = data[:-data[-1]]
+        doc = json.loads(zlib.decompress(data) if flags & 2 else data)
+    except Exception as e:                              # only the log is lost
+        say(f"reply not readable here: {type(e).__name__}, flags {flags}")
+        return
+    if doc.get("_type") == "noop":
+        return
+    say("reply: " + " ".join(f"{k}={doc[k]}" for k in ("_type", "cmd", "port", "port_idx") if k in doc))
+    lines = [l for l in doc.get("system_cfg", "").splitlines()
+             if re.match(r"switch\.port\.\d+\.(poe|status|name|opmode)=", l)]
+    if lines:
+        say("port lines: " + "  ".join(l[len("switch.port."):] for l in lines))
 
 
 def complete(reply):

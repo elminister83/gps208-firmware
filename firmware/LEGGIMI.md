@@ -166,8 +166,11 @@ Tienilo sulla VLAN di gestione e non esporlo a Internet.
 | VLAN di gestione | accettata se è la 1 o quella già impostata qui |
 
 Quello che il controller invia prevale su quanto impostato a mano. I nomi delle
-chiavi vengono dal progetto goodtop-unifi e non sono stati provati con un
-controller vero.
+chiavi vengono dal progetto goodtop-unifi.
+
+Provato con un controller vero (Network 10.6.109), col firmware nell'emulatore:
+adozione, porta spenta, PoE spento («shutdown»), riavvio PoE e nome della porta. Le
+altre righe della tabella restano provate solo con il controller simulato.
 
 ## Configurazione dalla seriale
 
@@ -276,7 +279,7 @@ comando `help` per l'elenco.
 - L'ordine dei watt e la corrispondenza delle porte.
 - Il programma di recupero: ogni avvio passa da lì, comprese le interruzioni
   (interrupt). Se dopo la prima scrittura la seriale resta muta, sospettare questo.
-- UniFi con un controller vero.
+- UniFi con un controller vero sullo switch vero.
 - Anelli, test cavo (stati e distanze), jumbo, flusso, QoS, aggregazione, LACP, IGMP
   e ACL: i registri vengono dalle librerie Realtek e sono stati provati solo contro
   il finto switch.

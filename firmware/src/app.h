@@ -61,6 +61,7 @@ extern struct poe poe;
 void poe_init(void);
 void poe_poll(void);
 int poe_port_on(int port);                  /* 1..8 */
+int  poe_port_wanted(int port);
 void poe_set(int port, int on);
 void poe_cycle(int port);
 uint16_t poe_total_dw(void);
