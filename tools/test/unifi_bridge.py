@@ -26,6 +26,9 @@ UP = {0: 1000, 1: 100, 2: 1000, 4: 1000, 8: 1000}       # front port: speed
 WATTS = [6.2, 0.0, 12.8, 0.0, 3.9, 0.0, 0.0, 0.0]
 
 
+SECRET = re.compile(r"(?i)key|pass|secret|community|^users\.|sshd\.auth|token|cert")
+
+
 def say(text):
     print(time.strftime("%H:%M:%S ") + text, flush=True)
 
@@ -161,10 +164,25 @@ def describe(sim, reply):
     if doc.get("_type") == "noop":
         return
     say("reply: " + " ".join(f"{k}={doc[k]}" for k in ("_type", "cmd", "port", "port_idx") if k in doc))
-    lines = [l for l in doc.get("system_cfg", "").splitlines()
-             if re.match(r"switch\.port\.\d+\.(poe|status|name|opmode)=", l)]
-    if lines:
-        say("port lines: " + "  ".join(l[len("switch.port."):] for l in lines))
+    for name in ("system_cfg", "mgmt_cfg"):
+        if name in doc:
+            changes(name, doc[name])
+
+
+def changes(name, text):
+    """keep the last one in local/ and say what is new; secrets are left out"""
+    lines = [l for l in text.splitlines() if not SECRET.search(l)]
+    kept = SAVED.parent / f"unifi-{name}.txt"
+    old = kept.read_text().splitlines() if kept.exists() else []
+    new, gone = [l for l in lines if l not in old], [l for l in old if l not in lines]
+    kept.write_text("\n".join(lines) + "\n")
+    if not old:
+        say(f"{name}: {len(lines)} lines, kept in local/{kept.name}")
+        return
+    if new:
+        say(f"{name} new: " + "  ".join(new[:60]) + (f"  (+{len(new) - 60} more)" if len(new) > 60 else ""))
+    if gone:
+        say(f"{name} gone: " + "  ".join(gone[:40]))
 
 
 def complete(reply):

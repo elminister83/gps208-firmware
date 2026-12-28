@@ -184,6 +184,11 @@ uint8_t uh_apply(void)
 
         if (uf_plan.pvid[i] != 1)
             vlan_ignored = 1;
+        /* the controller's names show on the switch's own page too */
+        if (((uf_plan.has_name >> i) & 1) && uf_plan.name[i][0]) {
+            strncpy(cfg.name[i], uf_plan.name[i], sizeof(cfg.name[0]) - 1);
+            cfg.name[i][sizeof(cfg.name[0]) - 1] = 0;
+        }
         if (en != ports[i].enabled) {
             if (sw_port_enable(i + 1, en))
                 return UF_AE_TABLE;

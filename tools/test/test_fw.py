@@ -1211,6 +1211,8 @@ def test_unifi(s):
     head, flags, doc = open_inform(c.inform(), key)
     check("reports the new cfgversion", doc["cfgversion"] == "bbbb", doc["cfgversion"])
     check("reports the port name", doc["port_table"][4]["name"] == "Telecamera", doc["port_table"][4]["name"])
+    name = json.loads(s.http(request("/api/status"))[1])["ports"][4]["name"]
+    check("the name shows on the switch page too", name == "Telecamera", name)
 
     s.poe_tx = ""
     c.answer(reply({"_type": "cmd", "cmd": "power-cycle", "port": 2}, key, True))
