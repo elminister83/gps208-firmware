@@ -37,11 +37,11 @@ Il TX dell'adattatore collegato diretto alimenta il chip a switch spento (misura
 
 1. Alimentatore da banco 3,3 V, rete 230 V staccata.
 2. Seriale collegata (massa foro 1, TX con 10 kohm al foro 2, RX foro 3), pin 17 a massa con 220 ohm.
-3. Avviare `wch-id.ps1`, poi accendere. Risposta: chip `0x79`, tipo `0x13` (CH579), bootloader 2.90.
-4. Con il chip nel bootloader: `wch-config.ps1` e `wch-dataflash.ps1` leggono configurazione e memoria dati.
+3. Avviare `scripts/wch-id.ps1`, poi accendere. Risposta: chip `0x79`, tipo `0x13` (CH579), bootloader 2.90.
+4. Con il chip nel bootloader: `scripts/wch-config.ps1` e `scripts/wch-dataflash.ps1` leggono configurazione e memoria dati.
 
 Configurazione `0x50FFFF40`: bootloader attivo, programma non leggibile, reset esterno e debug disabilitati.
 
-Copia della memoria dati (2 KB): `gps208-dataflash.bin`. Contiene identita' dell'apparato e quelle che sembrano chiavi e password: non condividerla.
+Copia della memoria dati (2 KB): `local/gps208-dataflash.bin` (mai pubblicata). Contiene identita' dell'apparato e quelle che sembrano chiavi e password: non condividerla.
 
 Non cancellare il chip: il programma originale non si puo' rileggere.

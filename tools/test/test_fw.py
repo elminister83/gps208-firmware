@@ -246,13 +246,13 @@ def test_web(s):
     check("port off from web", body == b"ok" and s.port_writes[-1] == (3, 0), f"{body} {s.port_writes}")
     form = "dhcp=0&ip=10.1.2.3&mask=255.255.255.0&gw=10.1.2.1&unifi=1&ctrl=192.168.1.9&cport=8080&limit=120&uplink=9&keep=1&pass="
     head, body = s.http(request("/api/settings", post=True, body=form))
-    check("settings saved", body.startswith(b"salvato"), body)
+    check("settings saved", body.startswith(b"saved"), body)
     s.m.call("config_load")
     head, body = s.http(request("/api/status"))
     c = json.loads(body)["c"]
     check("settings read back from flash", c["ip"] == "10.1.2.3" and c["limit"] == 120 and c["ctrl"] == "192.168.1.9", c)
     head, body = s.http(request("/api/settings", post=True, body="ip=10.1.999.3"))
-    check("bad address refused", b"non valido" in body, body)
+    check("bad address refused", b"invalid" in body, body)
     head, body = s.http(request("/api/name?p=1", post=True, body="name=Cam%22%3C+ingresso"))
     head, body = s.http(request("/api/status"))
     check("name stays valid JSON", json.loads(body)["ports"][0]["name"] == "Cam_< ingresso", body[:600])
@@ -266,11 +266,11 @@ def test_password(s):
     check("factory password: status says so", "200" in head and json.loads(body)["defpass"] == 1, head)
     check("factory password: nothing else to read", "403" in web("/api/cfg", auth=factory)[0])
     body = web("/api/poe?p=2&a=off", post=True, auth=factory)[1]
-    check("factory password: no actions", b"cambia prima" in body and not s.poe_tx, body)
+    check("factory password: no actions", b"change the password first" in body and not s.poe_tx, body)
     body = web("/api/fw?crc=0", post=True, body=b"x" * 300, auth=factory)[1]
-    check("factory password: no firmware upload", body == b"accesso richiesto", body)
+    check("factory password: no firmware upload", body == b"login required", body)
     body = web("/api/password", post=True, body="s=00&k=12", auth=factory)[1]
-    check("web refuses a mangled change", b"non valida" in body, body)
+    check("web refuses a mangled change", b"invalid" in body, body)
 
     out = console(s, "status")
     check("serial: nothing without the password", "port 10" not in out and "wrong password" in out, out)
@@ -290,7 +290,7 @@ def test_password(s):
     check("chosen on serial, good on web", "200" in head and json.loads(body)["defpass"] == 0, head)
 
     body = web("/api/password", post=True, body="pass=Dal%26web%251", auth="admin:Dalla&Seriale%1")[1]
-    check("changed from web", body == b"password cambiata", body)
+    check("changed from web", body == b"password changed", body)
     console(s, "logout")
     check("web password: old one refused on serial", "wrong password" in console(s, "Dalla&Seriale%1"), s.log)
     check("web password: good on serial", console(s, "Dal&web%1").endswith("> "), repr(s.log))
@@ -353,7 +353,7 @@ def test_features(s):
     # ports 1,2 in VLAN 10, uplink (port 9, chip 0 port 4) carries it tagged
     vlan = "on=1&v=1:3fc:3fc,10:103:3&p=10,10,1,1,1,1,1,1,1,1"
     r = post("/api/vlan", vlan)
-    check("VLAN applied", r.startswith("applicato"), r)
+    check("VLAN applied", r.startswith("applied"), r)
     mbr, untag = chips[0].vlan[10]
     want = 1 << 0 | 1 << 1 | 1 << 4 | 1 << LINK
     check("chip 0 VLAN 10 members", mbr == want and untag == 3, (hex(mbr), hex(untag)))
@@ -362,7 +362,7 @@ def test_features(s):
     check("chip 1 VLAN 10 only on the link", chips[1].vlan[10] == (1 << LINK, 0), chips[1].vlan[10])
     check("PVID of ports 1 and 2", chips[0].reg[0x0700] == 0x0101 and chips[0].reg[0x0701] == 0, (chips[0].reg[0x0700], chips[0].reg[0x0701]))
     check("filtering on", chips[0].reg[0x07A8] & 1 and chips[1].reg[0x07A8] & 1)
-    check("other actions wait", "conferma" in post("/api/poe?p=1&a=off"))
+    check("other actions wait", "confirm" in post("/api/poe?p=1&a=off"))
     head, body = s.http(request("/api/status"))
     check("countdown reported", 55 <= json.loads(body)["pend"] <= 60, body[:200])
 
@@ -380,10 +380,10 @@ def test_features(s):
     s.m.call("config_load")
     c = cfg()
     check("VLANs kept", c["on"] == 1 and c["vlan"][1] == {"id": 10, "m": 0x103, "u": 3, "n": "Telecamere"} and c["pvid"][0] == 10, c)
-    check("VLAN 1 cannot be emptied", "almeno una porta" in post("/api/vlan", "on=1&v=1:0:0&p=1,1,1,1,1,1,1,1,1,1"))
+    check("VLAN 1 cannot be emptied", "have a port" in post("/api/vlan", "on=1&v=1:0:0&p=1,1,1,1,1,1,1,1,1,1"))
     check("PVID outside membership refused", "PVID" in post("/api/vlan", "on=1&v=1:3fe:3fe&p=1,1,1,1,1,1,1,1,1,1"))
     eight = "on=1&v=1:3ff:3ff," + ",".join(f"{4000 + i}:3ff:0" for i in range(7)) + "&p=1,1,1,1,1,1,1,1,1,1"
-    check(f"8 VLANs fit in a request ({len(eight)} bytes)", post("/api/vlan", eight).startswith("applicato"))
+    check(f"8 VLANs fit in a request ({len(eight)} bytes)", post("/api/vlan", eight).startswith("applied"))
     check("revert button", post("/api/revert") == "ok")
     s.m.call("web_poll")
     check("revert restores the saved set", cfg()["vlan"][1]["id"] == 10 and chips[0].vlan[4000] == (0, 0), cfg()["vlan"])
@@ -421,7 +421,7 @@ def test_features(s):
     s.m.call("sw_init")
     check("settings applied at start", chips[0].reg.get(0x07A8, 0) & 1 and chips[0].vlan[10][1] == 3 and chips[0].reg[0x000F] == 12500, chips[0].vlan)
 
-    check("factory reset", "fabbrica" in post("/api/defaults") and not chips[0].reg[0x07A8] & 1 and chips[0].reg[0x000F] == 0xFFFF)
+    check("factory reset", "factory" in post("/api/defaults") and not chips[0].reg[0x07A8] & 1 and chips[0].reg[0x000F] == 0xFFFF)
 
 
 APP_BASE, APP_MAX, STAGE, RECORD = 0x400, 0x1EA00, 0x400 + 0x1EA00, 0x3D800
@@ -512,26 +512,26 @@ def test_update(s):
         r = s.http(request(f"/api/fw?crc={crc:x}", post=True, body=data))[1].decode()
         return r
 
-    check("damaged transfer refused", "danneggiato" in upload(image, 1))
-    check("wrong file refused", "non e' un firmware" in upload(bytes(range(256)) * 16))
-    check("file with the recovery block refused", "non e' un firmware" in upload((boot + image)[:APP_MAX]))
-    check("too large refused", "dimensione" in upload(b"x" * (APP_MAX + 1)))
+    check("damaged transfer refused", "damaged" in upload(image, 1))
+    check("wrong file refused", "not a GPS208 firmware" in upload(bytes(range(256)) * 16))
+    check("file with the recovery block refused", "not a GPS208 firmware" in upload((boot + image)[:APP_MAX]))
+    check("too large refused", "file size" in upload(b"x" * (APP_MAX + 1)))
     head, body = s.http(request("/api/fw?crc=0", post=True, body=image, auth="admin:no"))
-    check("needs the password", body in (b"", b"accesso richiesto"), (head, body))
-    check("unsigned upload refused", s.http(request("/api/fw?crc=0", post=True, body=image, auth=None))[1] == b"accesso richiesto")
+    check("needs the password", body in (b"", b"login required"), (head, body))
+    check("unsigned upload refused", s.http(request("/api/fw?crc=0", post=True, body=image, auth=None))[1] == b"login required")
 
     g = s.hello()
     key = derive(bytes.fromhex(g["s"]), "admin", PASS)
     path, n = f"/api/fw?crc={zlib.crc32(image):x}", g["c"] + 1
     header = sign(key, g["n"], n, "POST", path, image)
     direct = s.http(raw_request("POST", path, image, header))[1]
-    check("upload without the opening request refused", direct == b"accesso richiesto", direct)
+    check("upload without the opening request refused", direct == b"login required", direct)
     start = raw_request("POST", "/api/fwstart", header=sign(key, g["n"], n, "POST", "/api/fwstart", b""))
     check("opening request", s.http(start)[1] == b"ok")
     other = s.http(raw_request("POST", path, image, sign(key, g["n"], n, "POST", path, image[:-4] + b"evil")))[1]
     s.at(1500)
     s.m.call("web_poll")
-    check("a file that was not the signed one is never installed", "firma".encode() in other and not installed, other)
+    check("a file that was not the signed one is never installed", b"signature" in other and not installed, other)
     check("the opening request cannot be sent twice", "409" in s.http(start)[0])
     r = upload(image)
     check("good image accepted", r == "ok", r)
@@ -962,7 +962,7 @@ def test_access(s):
 
     # changing the password: neither the new one nor its key is visible
     wire = request("/api/password", post=True, body="pass=Nuova!pass9").build(s)
-    check("password changed", s.http(wire)[1] == b"password cambiata")
+    check("password changed", s.http(wire)[1] == b"password changed")
     new = derive(bytes.fromhex(s.hello()["s"]), "admin", "Nuova!pass9")
     check("neither new password nor key on the wire", b"Nuova" not in wire and new.hex().encode() not in wire)
     check("old password refused, new one good", status(ok) == "401" and status(request("/api/status", auth="admin:Nuova!pass9")) == "200")
@@ -1038,9 +1038,9 @@ def test_mgmt(s):
     check("VLAN 1 by default", cfg()["mv"] == 1)
     for bad in ("&m=20", "&m=0"):
         r = post("/api/vlan", "on=1&" + table + bad)
-        check(f"management VLAN that is not there refused ({bad})", "gestione" in r, r)
+        check(f"management VLAN that is not there refused ({bad})", "management VLAN" in r, r)
     r = post("/api/vlan", "on=1&" + table + "&m=10")
-    check("moved: three minutes to confirm", "3 minuti" in r, r)
+    check("moved: three minutes to confirm", "3 minutes" in r, r)
     mbr, untag = a.vlan[10]
     check("processor in VLAN 10 only, untagged", cpu_vlans() == [10] and untag >> CPU & 1, (cpu_vlans(), hex(untag)))
     check("its frames enter VLAN 10", cpu_pvid() == 1, cpu_pvid())
@@ -1063,10 +1063,10 @@ def test_mgmt(s):
     check("in VLAN 10 again after a restart", cpu_vlans() == [10] and cpu_pvid() == 1, cpu_vlans())
 
     r = post("/api/vlan", "on=1&v=1:0:0,10:3ff:3ff&p=10,10,10,10,10,10,10,10,10,10&m=10")
-    check("VLAN 1 may be empty when management is elsewhere", r.startswith("applicato: conferma entro 60"), r)
+    check("VLAN 1 may be empty when management is elsewhere", r.startswith("applied: confirm within 60"), r)
     post("/api/revert")
     s.m.call("web_poll")
-    check("VLAN of the management cannot be removed", "gestione" in post("/api/vlan", "on=1&v=1:3ff:3ff&p=1,1,1,1,1,1,1,1,1,1"))
+    check("VLAN of the management cannot be removed", "management VLAN" in post("/api/vlan", "on=1&v=1:3ff:3ff&p=1,1,1,1,1,1,1,1,1,1"))
 
     command(s, "vlan mgmt 1")
     command(s, "vlan on")

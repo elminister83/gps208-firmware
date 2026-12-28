@@ -87,7 +87,7 @@ void config_defaults(void)
     memcpy(cfg.map, map, sizeof(map));
     strcpy(cfg.user, "admin");
     for (i = 0; i < NPORTS; i++) {
-        strcpy(cfg.name[i], i < NPOE ? "Porta 0" : "Uplink 0");
+        strcpy(cfg.name[i], i < NPOE ? "Port 0" : "Uplink 0");
         cfg.name[i][strlen(cfg.name[i]) - 1] = (char)('1' + (i < NPOE ? i : i - NPOE));
         cfg.pvid[i] = 1;
     }

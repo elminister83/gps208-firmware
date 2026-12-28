@@ -25,8 +25,8 @@ parte: entrambi continuano a funzionare mentre questo programma si riavvia.
 | Gestione | pagina web, console seriale con salvataggio e ripristino, aggiornamento dal browser |
 | UniFi | adozione come US8P150 (provata solo con un controller simulato) |
 
-**Lingua:** la pagina web è **solo in italiano**. La console seriale e il codice sono
-in inglese.
+**Lingua:** tutta l'interfaccia (pagina web, console seriale e script seriale) è in
+**inglese**, come il codice. Alcune note del progetto sono in italiano.
 
 ## Sicurezza
 
@@ -48,7 +48,7 @@ quel primo cambio con un cavo diretto o dalla seriale.
 | Realtek RTL8201F | collegamento a 100 Mbit/s del processore |
 | controllore PoE separato | comandato con una seriale a 9600 baud |
 
-Piedinatura e protocollo: [gps208-pinout.md](gps208-pinout.md).
+Piedinatura e protocollo: [docs/gps208-pinout.md](docs/gps208-pinout.md).
 
 ## Compilazione
 
@@ -100,7 +100,8 @@ cose che solo l'hardware può confermare.
 | `firmware/unifi` | agente UniFi |
 | `firmware/wch` | libreria di rete e driver WCH |
 | `tools/test` | interprete, finto switch e prove |
-| `*.ps1` | configurazione dalla seriale e strumenti in sola lettura per bootloader e PoE |
+| `scripts` | PowerShell: configurazione dalla seriale, strumenti in sola lettura per bootloader e PoE |
+| `docs` | piedinatura e protocollo |
 
 ## Crediti e licenze
 

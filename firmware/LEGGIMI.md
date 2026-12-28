@@ -20,33 +20,34 @@ spazi né lettere accentate). Finché non è cambiata non si può fare nient'alt
   altro errore raddoppia la pausa (fino a 16 minuti). Dopo 30 errori in un minuto da
   indirizzi diversi aspettano tutti, tranne l'ultimo che era entrato. Sulla seriale,
   dopo 5 errori si prova una password al minuto (`recover` resta disponibile).
-- Si cambia da Sistema → Password, o dalla seriale con `password <nuova>`; il cambio
+- Si cambia da System → Password, o dalla seriale con `password <nuova>`; il cambio
   è salvato subito.
-- «Impostazioni di fabbrica» e `defaults` la riportano ad `admin`.
+- «Factory settings» e `defaults` la riportano ad `admin`.
 - **Dimenticata:** nel primo minuto dall'accensione, scrivi `recover` alla richiesta
   `password:` della seriale. Torna `admin` e le altre impostazioni restano. Subito
   dopo scegline una nuova: fino ad allora chiunque in rete può farlo al posto tuo.
 
 ## Cosa fa
 
-Pagina web (`http://indirizzo-dello-switch`, utente `admin`):
+Pagina web (`http://indirizzo-dello-switch`, utente `admin`). La pagina e la seriale
+sono in inglese; queste sono le schermate:
 
 | Schermata | Contenuto |
 |---|---|
-| Cruscotto | pannello delle porte, potenza e tensione PoE, grafici |
+| Dashboard | pannello delle porte, potenza e tensione PoE, grafici |
 | PoE | watt per porta, accensione, riavvio del dispositivo, limite totale |
-| Porte | nomi, velocità ammessa, accensione, dispositivi visti |
-| Statistiche | byte, pacchetti, errori |
-| Tabella MAC | indirizzi per porta, svuotamento |
+| Ports | nomi, velocità ammessa, accensione, dispositivi visti |
+| Statistics | byte, pacchetti, errori |
+| MAC table | indirizzi per porta, svuotamento |
 | VLAN | fino a 8, con conferma entro 60 secondi |
-| Collegamenti | rilevamento anelli, aggregazione (statica o LACP), jumbo frame, IGMP/MLD snooping, controllo di flusso |
+| Links | rilevamento anelli, aggregazione (statica o LACP), jumbo frame, IGMP/MLD snooping, controllo di flusso |
 | QoS | quattro code, a priorità stretta o a pesi; priorità di porta, 802.1p, DSCP |
-| Regole ACL | fino a 8: scarta, lascia passare o dai priorità, per MAC, EtherType, VLAN, IP, protocollo, porta |
-| Test cavo | interruzioni e cortocircuiti per coppia, con la distanza |
-| Mirroring, Isolamento, Banda e tempeste, Risparmio EEE | |
+| ACL rules | fino a 8: scarta, lascia passare o dai priorità, per MAC, EtherType, VLAN, IP, protocollo, porta |
+| Cable test | interruzioni e cortocircuiti per coppia, con la distanza |
+| Mirroring, Isolation, Bandwidth and storms, EEE saving | |
 | UniFi | adozione da un controller come US8P150 |
-| Sistema | indirizzo di manutenzione, password, mappa delle porte, ripristino |
-| Aggiornamento | carica un nuovo `gps208.bin` dalla pagina |
+| System | indirizzo di manutenzione, password, mappa delle porte, ripristino |
+| Update | carica un nuovo `gps208.bin` dalla pagina |
 
 ## Aggiornamento e recupero
 
@@ -174,13 +175,13 @@ Tutto quello che si imposta dalla pagina si imposta anche dalla seriale a 4 fori
 (115200 8N1). Un terminale qualsiasi va bene, oppure lo script:
 
 ```powershell
-.\gps208-seriale.ps1
+.\scripts\gps208-serial.ps1
 ```
 ```powershell
-.\gps208-seriale.ps1 -Salva switch.txt
+.\scripts\gps208-serial.ps1 -Save switch.txt
 ```
 ```powershell
-.\gps208-seriale.ps1 -Carica switch.txt
+.\scripts\gps208-serial.ps1 -Load switch.txt
 ```
 
 Il file salvato è l'elenco dei comandi: si può leggere, modificare e caricare su un
@@ -244,7 +245,7 @@ Se qualcosa va storto si ripete da capo: il bootloader resta.
 
 ## Primo avvio, da fare con la seriale ancora collegata
 
-Terminale a 115200 (o `gps208-seriale.ps1`): password `admin`, poi quella nuova;
+Terminale a 115200 (o `scripts/gps208-serial.ps1`): password `admin`, poi quella nuova;
 comando `help` per l'elenco.
 
 1. `status`: devono comparire indirizzo, PoE e porte.
@@ -252,7 +253,7 @@ comando `help` per l'elenco.
 3. Collegare il cavo di rete e aprire la pagina (DHCP; dopo 30 secondi senza risposta
    passa a `192.168.1.20`).
 4. Collegare un dispositivo a una porta alla volta: controllare che sul cruscotto si
-   accenda quella giusta (altrimenti Sistema → Mappa delle porte).
+   accenda quella giusta (altrimenti System → Port map).
 5. Controllare che i watt compaiano sulla porta giusta.
 6. **Provare l'aggiornamento dalla pagina** ricaricando lo stesso `gps208.bin`,
    prima di richiudere lo switch.

@@ -1,13 +1,16 @@
-# Ascolto passivo della linea tra chip di controllo e U4. Non trasmette nulla.
-# Uso:  .\ascolta-poe.ps1                      prova piu' velocita', 20 s ciascuna
-#       .\ascolta-poe.ps1 -Baud 9600 -Seconds 120
+# Passive listener on the line between the management chip and U4. Transmits nothing.
+# Use:  .\listen-poe.ps1                       tries several speeds, 20 s each
+#       .\listen-poe.ps1 -Baud 9600 -Seconds 120
 param(
     [string]$Port = 'COM4',
     [int[]]$Baud = @(9600, 19200, 38400, 57600, 115200),
     [int]$Seconds = 20
 )
 
-$log = Join-Path $PSScriptRoot ('poe-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
+# logs stay in local/, which is never published
+$folder = Join-Path (Split-Path $PSScriptRoot) 'local'
+$null = New-Item -ItemType Directory -Force $folder
+$log = Join-Path $folder ('poe-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
 
 function Write-Line($text) {
     Write-Host $text
@@ -19,7 +22,7 @@ foreach ($b in $Baud) {
     try {
         $sp.Open()
     } catch {
-        Write-Host "Non riesco ad aprire $Port (chiudi altri terminali): $($_.Exception.Message)"
+        Write-Host "Cannot open $Port (close other terminals): $($_.Exception.Message)"
         exit 1
     }
     try {
@@ -29,7 +32,7 @@ foreach ($b in $Baud) {
         $total = 0
         while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
             if ($sp.BytesToRead -gt 0) {
-                # aspetta una breve pausa per tenere insieme un messaggio
+                # waits for a short pause, to keep a message together
                 do { $n = $sp.BytesToRead; Start-Sleep -Milliseconds 20 } while ($sp.BytesToRead -gt $n -and $sp.BytesToRead -lt 256)
                 $buf = [byte[]]::new($sp.BytesToRead)
                 $read = $sp.Read($buf, 0, $buf.Length)
@@ -40,9 +43,9 @@ foreach ($b in $Baud) {
                 Start-Sleep -Milliseconds 5
             }
         }
-        Write-Line "--- $total byte a $b baud"
+        Write-Line "--- $total bytes at $b baud"
     } finally {
         $sp.Close()
     }
 }
-Write-Host "Salvato in $log"
+Write-Host "Saved to $log"

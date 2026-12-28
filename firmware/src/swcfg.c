@@ -122,15 +122,15 @@ static const char *apply_vlan(void)
 
     for (c = 0; c < 2; c++) {
         if (!smi_present(c))
-            return "uno switch non risponde";
+            return "a switch chip does not answer";
         sw_internal(c, &link[c], &cpu[c]);
     }
     if (cfg.vlan_on && (link[0] < 0 || link[1] < 0 || (cpu[0] < 0) == (cpu[1] < 0)))
-        return "porte interne non riconosciute: VLAN non applicate";
+        return "internal ports not recognised: VLANs not applied";
     for (m = 0; m < NVLAN - 1 && cfg.vlan[m].id != now; m++)
         ;
     if (cfg.vlan_on && (cfg.vlan[m].id != now || !cfg.vlan[m].members))
-        return "la VLAN di gestione non esiste o non ha porte";
+        return "the management VLAN does not exist or has no ports";
 
     /* first remove the VLANs that are no longer wanted */
     for (i = 0; i < NVLAN; i++) {
@@ -291,7 +291,7 @@ static void apply_eee(void)
 const char *sw_apply(int what)
 {
     if (!smi_present(0) && !smi_present(1))
-        return "gli switch non rispondono";
+        return "the switch chips do not answer";
     if (what & SW_MIRROR)
         apply_mirror();
     if (what & SW_ISO)

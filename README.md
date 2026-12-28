@@ -25,8 +25,8 @@ controller, so both keep working while this program restarts.
 | Management | web interface, serial console with backup and restore, firmware update from the browser |
 | UniFi | adoption as a US8P150 (tried only against a simulated controller) |
 
-**Language:** the web interface is in **Italian only**. The serial console and the
-source code are in English.
+**Language:** the whole interface (web page, serial console and serial script) is in
+**English**, and so is the source code. Some of the project notes are in Italian.
 
 ## Security
 
@@ -48,7 +48,7 @@ first change over a direct cable or from the serial console.
 | Realtek RTL8201F | 100 Mbit/s link of the processor |
 | separate PoE controller | driven over a 9600 baud serial line |
 
-Pinout and protocol notes (in Italian): [gps208-pinout.md](gps208-pinout.md).
+Pinout and protocol notes (in Italian): [docs/gps208-pinout.md](docs/gps208-pinout.md).
 
 ## Building
 
@@ -107,7 +107,8 @@ management VLAN, UniFi with a real controller) is listed in the same file.
 | `firmware/unifi` | UniFi agent |
 | `firmware/wch` | WCH network library and driver |
 | `tools/test` | interpreter, fake switch and tests |
-| `*.ps1` | serial configuration and read-only bootloader and PoE helpers |
+| `scripts` | PowerShell: serial configuration, read-only bootloader and PoE helpers |
+| `docs` | pinout and protocol notes |
 
 ## Credits and licences
 

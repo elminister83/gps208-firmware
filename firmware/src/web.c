@@ -222,7 +222,7 @@ static long num_value(const char *s, const char *key, long def)
 
 static const char *store(void)
 {
-    return config_save() ? "scrittura non riuscita" : "ok";
+    return config_save() ? "write failed" : "ok";
 }
 
 /* the page sends the new salt and the new key, masked; never the password */
@@ -233,13 +233,13 @@ static const char *password(const struct conn *c)
 
     query(c->body, "s", v, sizeof(v));
     if (unhex(v, salt, SALT_LEN))
-        return "richiesta non valida";
+        return "invalid request";
     query(c->body, "k", v, sizeof(v));
     if (unhex(v, key, KEY_LEN))
-        return "richiesta non valida";
+        return "invalid request";
     auth_unmask(c->count, key);
     /* only the page can check the length: here there is just the key */
-    return password_set_key(salt, key) ? "scrittura non riuscita" : "password cambiata";
+    return password_set_key(salt, key) ? "write failed" : "password changed";
 }
 
 static const char *settings(const char *b)
@@ -249,7 +249,7 @@ static const char *settings(const char *b)
     if (ip_value(b, "ip", cfg.ip) || ip_value(b, "mask", cfg.mask) ||
         ip_value(b, "gw", cfg.gw) || ip_value(b, "ctrl", cfg.ctrl_ip)) {
         config_load();
-        return "indirizzo IP non valido";
+        return "invalid IP address";
     }
     cfg.dhcp = num_value(b, "dhcp", cfg.dhcp) != 0;
     cfg.unifi = num_value(b, "unifi", cfg.unifi) != 0;
@@ -263,7 +263,7 @@ static const char *settings(const char *b)
     n = num_value(b, "uplink", cfg.uplink);
     if (n >= 1 && n <= NPORTS)
         cfg.uplink = (uint8_t)n;
-    return config_save() ? "scrittura non riuscita" : "salvato; rete e UniFi valgono dal prossimo riavvio";
+    return config_save() ? "write failed" : "saved; network and UniFi apply at the next restart";
 }
 
 /* a name as received: printable, and harmless inside JSON */
@@ -310,14 +310,14 @@ static const char *vlan_action(const char *b)
         char *e;
         unsigned long id = strtoul(p, &e, 10), m, u;
         if (*e != ':' || id < 1 || id > 4094)
-            return "elenco VLAN non valido";
+            return "invalid VLAN list";
         m = strtoul(e + 1, &e, 16);
         if (*e != ':')
-            return "elenco VLAN non valido";
+            return "invalid VLAN list";
         u = strtoul(e + 1, &e, 16);
         for (k = 0; k < n; k++)
             if (t[k].id == id)
-                return "due VLAN con lo stesso numero";
+                return "two VLANs with the same number";
         t[n].id = (uint16_t)id;
         t[n].members = (uint16_t)(m & ((1 << NPORTS) - 1));
         t[n].untagged = (uint16_t)(u & t[n].members);
@@ -325,22 +325,22 @@ static const char *vlan_action(const char *b)
         p = *e == ',' ? e + 1 : e;
     }
     if (!n || t[0].id != 1)
-        return "la prima VLAN deve essere la 1";
+        return "the first VLAN must be 1";
     for (k = 0; k < n && t[k].id != mgmt; k++)
         ;
     if (k == n || !t[k].members)
-        return "la VLAN di gestione deve esistere e avere almeno una porta";
+        return "the management VLAN must exist and have a port";
     if (list(b, "p", pvid, NPORTS, 10) != NPORTS)
         return "PVID mancanti";
     for (i = 0; i < NPORTS; i++) {
         for (k = 0; k < n && t[k].id != pvid[i]; k++)
             ;
         if (k == n)
-            return "un PVID indica una VLAN che non esiste";
+            return "a PVID names a VLAN that does not exist";
         mask |= t[k].members & (1u << i);
     }
     if (mask != (1 << NPORTS) - 1)
-        return "ogni porta deve far parte della VLAN indicata dal suo PVID";
+        return "each port must belong to the VLAN of its PVID";
 
     for (k = 0; k < NVLAN; k++) {       /* keep the names given to each id */
         for (i = 0; i < NVLAN; i++)
@@ -359,19 +359,19 @@ static const char *vlan_action(const char *b)
     k = cfg.dhcp && (cfg.vlan_on ? mgmt : 1) != before;
     confirm_by = ms_now + (k ? MOVE_MS : CONFIRM_MS);
     confirm_by += !confirm_by;
-    return k ? "applicato: conferma entro 3 minuti dal nuovo indirizzo" : "applicato: conferma entro 60 secondi";
+    return k ? "applied: confirm within 3 minutes from the new address" : "applied: confirm within 60 seconds";
 }
 
 static const char *speed_action(int p, long v)
 {
     if (v < 0 || v > 5)
-        return "valore non valido";
+        return "invalid value";
     if (p == cfg.uplink && v > 1)
-        return "sulla porta di uplink sono ammessi solo auto e 1000";
+        return "the uplink port only allows auto and 1000";
     cfg.speed[p - 1] = (uint8_t)v;
     if (sw_port_speed(p)) {
         config_load();
-        return "lo switch non risponde";
+        return "the switch does not answer";
     }
     return store();
 }
@@ -400,22 +400,22 @@ static const char *action(const struct conn *c)
 
     if (!strcmp(path, "/api/confirm")) {
         if (!confirm_by)
-            return "niente da confermare";
+            return "nothing to confirm";
         confirm_by = 0;
         return store();
     }
     if (!strcmp(path, "/api/revert")) {
         if (!confirm_by)
-            return "niente da annullare";
+            return "nothing to undo";
         confirm_by = 1;         /* web_poll puts the old set-up back */
         return "ok";
     }
     if (confirm_by)
-        return "prima conferma o annulla la modifica delle VLAN";
+        return "confirm or undo the VLAN change first";
     if (!strcmp(path, "/api/password"))
         return password(c);
     if (password_is_default())
-        return "cambia prima la password";
+        return "change the password first";
     if (!strcmp(path, "/api/fwstart")) {
         ticket_ip = peer_ip(c);
         ticket_count = c->count;
@@ -434,9 +434,9 @@ static const char *action(const struct conn *c)
     }
     if (!strncmp(path, "/api/port?", 10) && p >= 1 && p <= NPORTS) {
         if (p == cfg.uplink && strcmp(a, "on"))
-            return "e' la porta di uplink: cambiala prima in Sistema";
+            return "this is the uplink port: change it in System first";
         if (sw_port_enable(p, !strcmp(a, "on")))
-            return "lo switch non risponde";
+            return "the switch does not answer";
         ports[p - 1].enabled = !strcmp(a, "on");
         if (cfg.poe_save)
             config_save();
@@ -461,7 +461,7 @@ static const char *action(const struct conn *c)
                 clean_name(body, cfg.vlan[i].name, sizeof(cfg.vlan[i].name));
                 return store();
             }
-        return "VLAN inesistente";
+        return "no such VLAN";
     }
     if (!strcmp(path, "/api/mirror")) {
         cfg.mirror_dst = (uint8_t)num_value(body, "dst", 0);
@@ -496,17 +496,17 @@ static const char *action(const struct conn *c)
     }
     if (!strcmp(path, "/api/flush")) {
         sw_mac_flush();
-        return "tabella MAC svuotata";
+        return "MAC table cleared";
     }
     if (!strcmp(path, "/api/settings"))
         return settings(body);
     if (!strcmp(path, "/api/forget")) {
         unifi_forget();
-        return "adozione rimossa";
+        return "adoption removed";
     }
     if (!strcmp(path, "/api/reboot")) {
         reboot_due = 1;
-        return "riavvio della gestione in corso";
+        return "restarting the management chip";
     }
     if (!strcmp(path, "/api/defaults")) {
         password_reset();
@@ -514,11 +514,11 @@ static const char *action(const struct conn *c)
         unifi_forget();
         sw_apply(SW_ALL);
         if (config_save())
-            return "scrittura non riuscita";
+            return "write failed";
         reboot_due = 1;
-        return "impostazioni di fabbrica ripristinate, riavvio in corso";
+        return "factory settings restored, restarting";
     }
-    return "richiesta sconosciuta";
+    return "unknown request";
 }
 
 /* ---- firmware upload: the body goes to flash in line-buffer sized pieces ---- */
@@ -536,19 +536,19 @@ static void upload_start(struct conn *c)
 {
     if (!ticket_until || (long)(ticket_until - ms_now) < 0 || c->sig != SIG_NEW ||
         c->count != ticket_count || peer_ip(c) != ticket_ip) {
-        text_reply(c, "accesso richiesto");
+        text_reply(c, "login required");
         return;
     }
     if (password_is_default()) {
-        text_reply(c, "cambia prima la password");
+        text_reply(c, "change the password first");
         return;
     }
     if (confirm_by || uploading || install_len) {
-        text_reply(c, "un'altra operazione e' in corso");
+        text_reply(c, "another operation is in progress");
         return;
     }
     if (c->clen < 1024 || c->clen > APP_MAX) {
-        text_reply(c, "dimensione del file non valida");
+        text_reply(c, "invalid file size");
         return;
     }
     ticket_until = 0;
@@ -567,7 +567,7 @@ static void upload_byte(struct conn *c, uint8_t ch)
     if (c->llen < 128 && c->pos + c->llen < c->clen)
         return;
     if (fw_write(c->pos, (const uint8_t *)c->line, c->llen)) {
-        text_reply(c, "scrittura non riuscita");
+        text_reply(c, "write failed");
         return;
     }
     c->pos += c->llen;
@@ -579,7 +579,7 @@ static void upload_byte(struct conn *c, uint8_t ch)
     err = fw_check(c->clen, (uint32_t)strtoul(v, 0, 16));
     /* the signature covers the whole file, as it now lies in flash */
     if (!err && !auth_mac(c->count, c->mac, "POST", c->path, (const void *)STAGE_ADDR, c->clen))
-        err = "firma del file non valida";
+        err = "invalid file signature";
     if (!err)
         install_len = c->clen;
     text_reply(c, err ? err : "ok");
@@ -594,8 +594,8 @@ static void command(struct conn *c)
     int n;
 
     if (password_is_default() || confirm_by || chunk_owner) {
-        c->text = password_is_default() ? "cambia prima la password" :
-                  confirm_by ? "prima conferma o annulla la modifica delle VLAN" : "occupato, riprova";
+        c->text = password_is_default() ? "change the password first" :
+                  confirm_by ? "confirm or undo the VLAN change first" : "busy, try again";
         c->step = 1;
         return;
     }
@@ -605,7 +605,7 @@ static void command(struct conn *c)
     log_capture(chunk + cn, (int)sizeof(chunk) - cn);
     if (!n || !strcmp(a[0], "password") || !strcmp(a[0], "logout") || !strcmp(a[0], "reboot") ||
         !strcmp(a[0], "defaults") || !cli_run(n, a))
-        log_puts("error: comando non disponibile\r\n");
+        log_puts("error: command not available\r\n");
     cn = (uint16_t)(cn + log_captured());
     chunk_owner = c;
     c->off = 0;

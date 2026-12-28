@@ -26,10 +26,10 @@ const char *fw_check(uint32_t len, uint32_t crc)
     uint32_t id = (uint32_t)(uintptr_t)fw_id - APP_BASE;    /* offset in the file */
 
     if (crc32_buf(img, len) != crc)
-        return "file danneggiato durante il trasferimento";
+        return "file damaged in transfer";
     if (len < 1024 || vec[0] != 0x20008000u || !(vec[1] & 1) || vec[1] < APP_BASE || vec[1] >= APP_BASE + len ||
         memcmp(img + id, fw_id, sizeof(fw_id)))
-        return "non e' un firmware GPS208";
+        return "not a GPS208 firmware";
     return 0;
 }
 

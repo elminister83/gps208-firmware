@@ -7,7 +7,9 @@ tools/evt/
 firmware/build/
 __pycache__/
 
-# data read from a real unit: factory memory (identity, keys), logs, photos
+# data read from a real unit: factory memory (identity, keys), logs, photos.
+# Never published: it all lives in local/
+local/
 *.bin
 *.hex
 *.log

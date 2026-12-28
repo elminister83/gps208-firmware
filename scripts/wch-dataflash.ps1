@@ -1,4 +1,4 @@
-param([string]$Port = 'COM4', [string]$Out = "$PSScriptRoot\gps208-dataflash.bin", [int]$Size = 2048)
+param([string]$Port = 'COM4', [string]$Out = "$PSScriptRoot\..\local\gps208-dataflash.bin", [int]$Size = 2048)
 # Sends ONLY "data read" (0xAB) requests. Nothing is erased or written.
 # Run it while the chip is already in the bootloader (PB22 to GND).
 function Read-Chunk([int]$addr, [int]$len) {
@@ -31,6 +31,7 @@ try {
     $first = Read-All
     $second = Read-All
 } finally { $sp.Close() }
+$null = New-Item -ItemType Directory -Force (Split-Path $Out)
 [System.IO.File]::WriteAllBytes($Out, $first)
 $same = [BitConverter]::ToString($first) -eq [BitConverter]::ToString($second)
 $used = @($first | Where-Object { $_ -ne 0xFF -and $_ -ne 0 }).Count
