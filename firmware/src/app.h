@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define FW_VERSION  "0.9.0"
+#define FW_VERSION  "0.9.1"
 #define NPORTS      10      /* 8 PoE ports + 2 uplinks */
 #define NPOE        8
 

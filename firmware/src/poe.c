@@ -2,6 +2,7 @@
  * PoE controller U4 on UART3 (PA4/PA5), 9600 8N1, as heard on the stock unit:
  *   "read\r\n"      -> "w1,...,w8,volt,mask" with no line end
  *   "write:XX\r\n"  -> enable mask, hex without leading zeros, bit7 = port 1
+ * The watts come the other way round from the mask: w1 is port 8, w8 is port 1.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -96,7 +97,8 @@ static void parse(void)
     m = strtoul(p, &end, 16);
     if (end == p || m > 0xFF)
         return;
-    memcpy(poe.dw, v, sizeof(poe.dw));
+    for (i = 0; i < NPOE; i++)
+        poe.dw[i] = v[NPOE - 1 - i];
     poe.dv = v[NPOE];
     poe.mask = (uint8_t)m;
     poe.valid = 1;

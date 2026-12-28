@@ -214,12 +214,18 @@ def request(path, post=False, body="", auth="admin:" + PASS):
 def test_poe(s):
     print("PoE")
     s.at(1000)
-    s.poe_reply("0.0,15.4,0.0,3.2,0.0,0.0,0.0,0.0,53.7,ff", 4000)
+    s.poe_reply("0.0,0.0,0.0,0.0,3.2,0.0,15.4,0.0,53.7,ff", 4000)
     p = s.m.addr("poe")
     raw = s.m.read(p, 24)
     watts = [int.from_bytes(raw[i:i + 2], "little") for i in range(0, 16, 2)]
     check("reply parsed", watts == [0, 154, 0, 32, 0, 0, 0, 0] and raw[16] + raw[17] * 256 == 537 and raw[18] == 0xFF, raw.hex())
     check("asks with read", "read\r\n" in s.poe_tx, repr(s.poe_tx))
+    # seen on the switch: a device in socket 3 is the sixth value of the reply
+    s.poe_reply("0.0,0.0,0.0,0.0,0.0,1.7,0.0,0.0,53.7,ff", 4100)
+    raw = s.m.read(p, 24)
+    watts = [int.from_bytes(raw[i:i + 2], "little") for i in range(0, 16, 2)]
+    check("sixth value is port 3", watts == [0, 0, 17, 0, 0, 0, 0, 0], raw.hex())
+    s.poe_reply("0.0,0.0,0.0,0.0,3.2,0.0,15.4,0.0,53.7,ff", 4200)
     s.poe_tx = ""
     s.m.call("poe_set", 1, 0)
     check("port 1 off sends write:7f", s.poe_tx == "write:7f\r\n", repr(s.poe_tx))
@@ -1264,7 +1270,7 @@ def test_unifi(s):
     sw = Switch(s)
     s.set_ports()
     s.at(20000)
-    s.poe_reply("0.0,15.4,0.0,3.2,0.0,0.0,0.0,0.0,53.7,ff", 20000)
+    s.poe_reply("0.0,0.0,0.0,0.0,3.2,0.0,15.4,0.0,53.7,ff", 20000)
     c = Controller(s)
     raw = c.inform()
     head, flags, doc = open_inform(raw, DEFAULT_KEY)
@@ -1305,7 +1311,7 @@ def test_unifi(s):
     check("power-cycle command", s.poe_tx.startswith("write:"), s.poe_tx)
 
     # off asked for while that cycle is still running: it must not come back on
-    s.poe_reply("0.0,0.0,0.0,3.2,0.0,0.0,0.0,0.0,53.7,bf", c.ms)    # port 2 is off for now
+    s.poe_reply("0.0,0.0,0.0,0.0,3.2,0.0,0.0,0.0,53.7,bf", c.ms)    # port 2 is off for now
     c.inform()
     c.answer(reply({"_type": "setparam", "mgmt_cfg": "cfgversion=b2b2\n", "system_cfg": "switch.port.2.poe=shutdown\n"}, key, True))
     s.at(c.ms + 10000)
@@ -1433,7 +1439,7 @@ if __name__ == "__main__":
         sim = Sim()
         if t is test_web:
             sim.at(1000)
-            sim.poe_reply("0.0,15.4,0.0,3.2,0.0,0.0,0.0,0.0,53.7,ff", 4000)
+            sim.poe_reply("0.0,0.0,0.0,0.0,3.2,0.0,15.4,0.0,53.7,ff", 4000)
         try:
             t(sim)
         except Exception as e:  # show where it stopped, then go on

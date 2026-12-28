@@ -96,7 +96,7 @@ def main():
             sim.m.write(base + 48 * i, rec)
         watts = [w if mask >> (7 - i) & 1 and enabled[i] else 0.0 for i, w in enumerate(WATTS)]
         sim.rx_fifo.clear()
-        sim.poe_reply(",".join(f"{w:.1f}" for w in watts) + f",53.7,{mask:02x}", ms)
+        sim.poe_reply(",".join(f"{w:.1f}" for w in reversed(watts)) + f",53.7,{mask:02x}", ms)
 
         now_state = ("".join("1" if e else "0" for e in enabled), f"{mask:02X}")
         if now_state != state:

@@ -61,7 +61,7 @@ def update():
         rec += b"".join(u64(v) for v in total[i][:4]) + u32(0) + u32(0)
         sim.m.write(base + 48 * i, rec)
     watts = [6.2, 0.0, 12.8, 0.0, 3.9, 0.0, 0.0, 0.0]
-    text = ",".join(f"{w * random.uniform(0.95, 1.05) if w else 0:.1f}" for w in watts)
+    text = ",".join(f"{w * random.uniform(0.95, 1.05) if w else 0:.1f}" for w in reversed(watts))       # w1 is port 8
     sim.rx_fifo.clear()
     sim.poe_reply(f"{text},53.7,ff", ms)
     sim.m.call("features_poll")

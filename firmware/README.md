@@ -1,13 +1,14 @@
-# GPS208 firmware (CH579F), version 0.9.0
+# GPS208 firmware (CH579F), version 0.9.1
 
 Replaces the program of the management processor. Traffic between the ports is switched
 by the RTL8367S chips and PoE is driven by the U4 controller: both keep working while
 this program is stopped or restarting.
 
-**Status.** An earlier diagnostic build (0.7.0) has run on one real switch: it starts,
-talks to both switch chips, gets an address by DHCP, serves the web page, and the front
-ports have been mapped. **This version has so far run only in the emulator**, and much
-of what it can do has never been tried on hardware (see the list further down).
+**Status.** Tried on one real switch with 0.9.0: it starts, talks to both switch chips,
+gets an address by DHCP, serves the web page, takes an update from the page, is adopted
+by UniFi, links on the right port numbers and turns PoE off on the right port. It showed
+the watts listed from the wrong end, fixed in 0.9.1. **Much of what it can do has never
+been tried on hardware** (see the list further down).
 
 ## Port numbers
 
@@ -209,8 +210,8 @@ again at the next power on.
   loses the network. That needs the serial programmer.
 - The recovery program is not updated from the page: if `boot.c` changes, write it with
   the serial programmer.
-- The update from the page has **not been tried on hardware yet**. Do the first one with
-  the serial header accessible.
+- The update from the page works on hardware; keep the serial header reachable all the
+  same.
 
 | Two files, not to be swapped | |
 |---|---|
@@ -240,8 +241,8 @@ does not write it). If the data flash has been erased, the CH579's own is used.
 - Front ports to chip ports: 1–3 = switch 1 ports 2–0; 4–8 = switch 0 ports 4–0;
   Uplink 2 = switch 1 port 3; Uplink 1 = switch 1 port 4 (inferred, not checked). The
   map can be changed in System → Port map.
-- The PoE controller counts its channels as the case does (channel 1 = port 1), as heard
-  from the stock firmware.
+- In the enable mask of the PoE controller bit 7 is port 1; the watts in its reply run
+  the other way, port 8 first (a device in socket 3 is the sixth value).
 
 ## Building and testing
 
@@ -313,14 +314,14 @@ Emergency commands on the console (after the password): `vlan off`, then `save`;
 
 ## Only hardware can confirm
 
-- PoE on/off/cycle and the watts per port with a powered device.
+- PoE power cycle and total limit with powered devices.
 - The registers used for VLANs, mirroring, bandwidth, the MAC table, loops, cable test,
   jumbo frames, flow control, QoS, aggregation, LACP, IGMP and ACLs: they come from the
   Realtek libraries and have only been tried against the fake switch.
 - The new DHCP request when the management VLAN changes: it uses WCH's network library,
   which the emulator does not run.
-- The update from the page and the recovery program after a power cut.
-- UniFi with a real controller on the real switch.
+- The recovery program after a power cut.
+- What UniFi changes on the real switch, beyond adoption.
 - The socket of Uplink 1.
 
 ## Folders

@@ -25,7 +25,7 @@ Pin 1 al puntino, numerazione antioraria.
 - Richiesta, pin 24, ogni 3 s: `read` + CR LF
 - Risposta, pin 23: `0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.9,fe` (38 caratteri, senza fine riga)
 - Comando, pin 24: `write:XX` + CR LF, XX = maschera esadecimale delle porte attive, senza zeri iniziali (`write:e`, `write:0`). Bit 7 = porta 1, bit 6 = porta 2, ... bit 0 = porta 8 (confermato spegnendo le porte 1-8 e riaccendendo 8 e 7 dal cloud).
-- Campi della risposta: 8 valori = watt per porta (porta 1 per prima: da verificare con un carico); nono = tensione PoE in volt (53.7 con la rete, il cloud mostra 54; 2.9 a 3,3 V da banco); decimo = maschera delle porte attive (es. `ff`). Non c'e' fine riga: in un terminale la maschera si attacca alla risposta successiva.
+- Campi della risposta: 8 valori = watt per porta, in ordine inverso rispetto alla maschera: il primo e' la porta 8, l'ultimo la porta 1 (visto con un carico nella presa 3: sesto valore); nono = tensione PoE in volt (53.7 con la rete, il cloud mostra 54; 2.9 a 3,3 V da banco); decimo = maschera delle porte attive (es. `ff`). Non c'e' fine riga: in un terminale la maschera si attacca alla risposta successiva.
 
 ## Seriale a 4 fori
 
