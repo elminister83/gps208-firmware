@@ -23,10 +23,18 @@ from m0 import u16, u32, u64
 
 SAVED = pathlib.Path(__file__).resolve().parents[2] / "local" / "unifi-bridge.flash"
 UP = {0: 1000, 1: 100, 2: 1000, 4: 1000, 8: 1000}       # front port: speed
+DHCP_GIVES = bytes([192, 168, 1, 50, 255, 255, 255, 0, 192, 168, 1, 1])
 WATTS = [6.2, 0.0, 12.8, 0.0, 3.9, 0.0, 0.0, 0.0]
 
 
 SECRET = re.compile(r"(?i)key|pass|secret|community|^users\.|sshd\.auth|token|cert")
+
+
+def reboot(sim):
+    """the restart of the management chip, as far as the address goes"""
+    cfg = sim.m.addr("cfg")
+    fixed = not sim.m.load(cfg + 8, 1)
+    sim.m.write(sim.m.addr("net") + 6, sim.m.read(cfg + 10, 12) if fixed else DHCP_GIVES)
 
 
 def say(text):
@@ -51,6 +59,7 @@ def main():
         # only what the firmware saved: the program is the one just built
         sim.m.flash[0x3D800:] = SAVED.read_bytes()[0x3D800:]
         sim.m.call("config_load")
+        reboot(sim)
         say("simulated flash read back")
     else:
         sim.owner()
@@ -107,6 +116,7 @@ def main():
                 say("switch: " + line.strip())
             elif line.strip():
                 say("switch: restart asked for")
+                reboot(sim)
         seen_log = len(sim.log)
         time.sleep(0.5)
 

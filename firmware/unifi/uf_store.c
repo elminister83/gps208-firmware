@@ -128,8 +128,10 @@ uint8_t uf_store_decode(UF_X const uint8_t * UF_X r) UF_BANKED
 	/* A plan laid out by a different build is dropped, not misread */
 	if ((uf_state.flags & UF_SF_PLAN) && (((uint16_t)r[6] << 8) | r[7]) == sizeof(uf_plan))
 		uf_memcpy((UF_X uint8_t *)&uf_plan, r + PLAN_OFF, sizeof(uf_plan));
-	else
+	else if (uf_state.flags & UF_SF_PLAN) {
 		uf_state.flags &= ~UF_SF_PLAN;
+		uf_state.cfgversion[0] = 0;	/* so that the controller sends it again */
+	}
 	return 1;
 }
 

@@ -61,7 +61,16 @@ struct uf_sport {
 	uint8_t has_name;
 	uint8_t poe_off;
 	uint8_t lag;		/* switch.port.N.lag: group number */
+	uint8_t manual;		/* switch.port.N.autoneg=disabled */
+	uint8_t half;		/* switch.port.N.duplex=disabled */
+	uint16_t speed;		/* switch.port.N.speed, Mbit/s */
 	char name[UF_NAME_LEN];
+};
+
+/* the switch's own address: netconf.1, route.1 and dhcpc.1 */
+struct uf_net {
+	uint8_t ip[4], mask[4], gw[4];
+	uint8_t dhcp;
 };
 
 struct uf_sys {
@@ -79,6 +88,7 @@ struct uf_sys {
 	uint16_t opmode;	/* ports with an opmode line */
 	uint16_t flow_on, flow_off;
 	uint16_t keep_on, keep_off;	/* keepalive: loop protection */
+	struct uf_net net;
 };
 
 struct uf_plan {
@@ -98,6 +108,8 @@ struct uf_plan {
 	uint8_t n_lag;		/* groups asked for */
 	uint16_t lag[2];	/* ports of the first two groups */
 	uint16_t flow_on, flow_off;
+	uint8_t speed[UF_NPORTS];	/* 0 auto, 1 1000, 2 100f, 3 100h, 4 10f, 5 10h */
+	struct uf_net net;		/* ip 0.0.0.0 and not dhcp: nothing sent */
 };
 
 extern UF_X struct uf_mgmt uf_mgmt;

@@ -1250,6 +1250,56 @@ def test_unifi(s):
     head, flags, doc = open_inform(c.inform(), key)
     check("and no longer reported", all(p["op_mode"] == "switch" for p in doc["port_table"]))
 
+    def vlans(*lines):
+        c.answer(reply({"_type": "setparam", "mgmt_cfg": "cfgversion=v%d\n" % c.ms, "system_cfg": "".join(x + "\n" for x in lines)}, key, True))
+        c.inform()
+        return json.loads(s.http(request("/api/cfg"))[1])
+
+    # port 4 on VLAN 10, which the uplink (port 9) carries tagged
+    net = ["switch.vlan.1.id=1", "switch.vlan.1.mode=untagged", "switch.vlan.1.port.4.mode=exclude",
+           "switch.vlan.2.id=10", "switch.vlan.2.mode=exclude", "switch.vlan.2.port.4.mode=untagged",
+           "switch.vlan.2.port.9.mode=tagged", "switch.port.4.pvid=10"]
+    c.inform()
+    got = vlans(*net)
+    ten = [v for v in got["vlan"] if v["id"] == 10]
+    check("VLANs from the controller", got["on"] == 1 and got["pvid"][3] == 10 and ten and ten[0]["m"] == 0x108 and ten[0]["u"] == 0x08, got)
+    check("and written to the chips", a.reg[0x07A8] & 1 and 10 in a.vlan, list(a.vlan))
+    s.log = ""
+    got = vlans(*net, "switch.port.9.pvid=10")
+    check("a change that cuts off management is refused", got["pvid"][8] == 1 and "cut off" in s.log, (got["pvid"], s.log[-200:]))
+    got = vlans("switch.vlan.1.id=1", "switch.vlan.1.mode=untagged")
+    check("a single network turns VLANs off", got["on"] == 0 and not a.reg[0x07A8] & 1, got)
+
+    # fixed speed and address
+    def status():
+        return json.loads(s.http(request("/api/status"))[1])
+
+    vlans("switch.port.5.autoneg=disabled", "switch.port.5.speed=100", "switch.port.5.duplex=enabled",
+          "switch.port.9.autoneg=disabled", "switch.port.9.speed=100")
+    got = [p["spd"] for p in status()["ports"]]
+    check("fixed speed from the controller, not on the uplink", got[4] == 2 and got[8] == 0, got)
+    vlans("switch.port.5.name=Port 5")
+    check("automatic again", status()["ports"][4]["spd"] == 0)
+
+    def address(*lines):
+        s.log = ""
+        vlans(*lines)
+        for ms in (c.ms + 1000, c.ms + 5000):
+            s.at(ms)
+            s.m.call("unifi_poll")
+        return status()["c"]
+
+    fixed = ("netconf.1.ip=192.168.1.60", "netconf.1.netmask=255.255.255.0", "route.1.gateway=192.168.1.1", "dhcpc.status=enabled")
+    got = address(*fixed)
+    check("fixed address from the controller", got["dhcp"] == 0 and got["ip"] == "192.168.1.60" and got["gw"] == "192.168.1.1", got)
+    check("and the management chip restarts to take it", "<reboot>" in s.log, s.log[-300:])
+    address(*fixed)
+    check("the same address again does not restart", "<reboot>" not in s.log, s.log[-300:])
+    got = address("netconf.1.ip=192.168.1.70", "netconf.1.netmask=255.255.255.0", "route.1.gateway=10.0.0.1")
+    check("an address that makes no sense is refused", got["ip"] == "192.168.1.60" and "NOT applied" in s.log, (got, s.log[-300:]))
+    got = address("netconf.1.ip=0.0.0.0", "dhcpc.1.status=enabled")
+    check("back to DHCP", got["dhcp"] == 1 and "<reboot>" in s.log, (got, s.log[-300:]))
+
     c.inform()
     bad = bytearray(reply({"_type": "setparam", "system_cfg": "switch.port.1.status=disabled\n"}, key, True))
     bad[-1] ^= 1

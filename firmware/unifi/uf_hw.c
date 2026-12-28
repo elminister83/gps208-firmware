@@ -16,6 +16,7 @@
 int unifi_sock = -1;
 
 static uint8_t started, connected, vlan_ignored;
+static uint32_t restart_at;
 static uint16_t sent, src_port = 49152;
 static uint8_t rxbuf[WCHNET_TCP_MSS];
 
@@ -172,18 +173,111 @@ static void apply_extras(void)
         features_apply(what);
 }
 
-/* Port and PoE enable and the settings above are applied. VLANs are not
- * programmed into the chips. */
+/* The controller's VLANs become the switch's own. Returns why they could not,
+ * and then what was there stays. */
+static const char *apply_vlans(void)
+{
+    struct vlan t[NVLAN], old[NVLAN];
+    uint16_t pvid[NPORTS], was_pvid[NPORTS], up = (uint16_t)(1u << (cfg.uplink - 1));
+    uint8_t was_on = cfg.vlan_on, split = uf_plan.nv > 1;
+    const char *err;
+    int i, k, j, n = 1;
+
+    memset(t, 0, sizeof(t));
+    t[0].id = 1;
+    for (j = 0; j < uf_plan.nv; j++) {
+        if (uf_plan.vid[j] == 1)
+            k = 0;
+        else if (n < NVLAN)
+            k = n++;
+        else
+            return "more than 8 VLANs";
+        t[k].id = uf_plan.vid[j];
+        t[k].members = uf_plan.member[j];
+        t[k].untagged = (uint16_t)(uf_plan.member[j] & ~uf_plan.tagged[j]);
+    }
+    /* a port is always an untagged member of the VLAN of its PVID */
+    for (i = 0; i < NPORTS; i++) {
+        pvid[i] = uf_plan.pvid[i];
+        if (pvid[i] != 1)
+            split = 1;
+        for (k = 0; k < n && t[k].id != pvid[i]; k++)
+            ;
+        if (k == n)
+            return "a port has a VLAN that does not exist";
+        t[k].members |= (uint16_t)(1u << i);
+        t[k].untagged |= (uint16_t)(1u << i);
+    }
+    /* the management network must still come in from the uplink, the same way */
+    for (k = 0; k < n && t[k].id != mgmt_vid(); k++)
+        ;
+    if ((split || mgmt_vid() != 1)
+        && (k == n || !(t[k].members & up) || (mgmt_vid() == 1 && pvid[cfg.uplink - 1] != 1)))
+        return "they would cut off the management network";
+
+    memcpy(old, cfg.vlan, sizeof(old));
+    memcpy(was_pvid, cfg.pvid, sizeof(was_pvid));
+    for (k = 0; k < n; k++)             /* keep the names given to each id */
+        for (i = 0; i < NVLAN; i++)
+            if (old[i].id == t[k].id)
+                memcpy(t[k].name, old[i].name, sizeof(t[k].name));
+    if (split == was_on && (!split || (!memcmp(t, old, sizeof(t)) && !memcmp(pvid, was_pvid, sizeof(pvid)))))
+        return 0;
+    memcpy(cfg.vlan, t, sizeof(t));
+    memcpy(cfg.pvid, pvid, sizeof(pvid));
+    cfg.vlan_on = split;
+    err = sw_apply(SW_VLAN);
+    if (err) {
+        memcpy(cfg.vlan, old, sizeof(old));
+        memcpy(cfg.pvid, was_pvid, sizeof(was_pvid));
+        cfg.vlan_on = was_on;
+        sw_apply(SW_VLAN);
+    }
+    return err;
+}
+
+/* The address the controller gives the switch. The management chip restarts to
+ * take it; the traffic and the PoE go on. */
+static void apply_net(void)
+{
+    const struct uf_net *n = &uf_plan.net;
+    int i, in_net = 1;
+
+    if (!n->dhcp) {
+        if (!(n->ip[0] | n->ip[1] | n->ip[2] | n->ip[3]))
+            return;                     /* nothing sent */
+        for (i = 0; i < 4; i++)
+            if ((n->ip[i] ^ n->gw[i]) & n->mask[i])
+                in_net = 0;
+        if (!n->mask[0] || n->ip[0] == 0 || n->ip[0] >= 224
+            || (!in_net && (n->gw[0] | n->gw[1] | n->gw[2] | n->gw[3]))) {
+            log_printf("unifi: address NOT applied: it does not make sense\r\n");
+            return;
+        }
+        if (!cfg.dhcp && !memcmp(cfg.ip, n->ip, 4) && !memcmp(cfg.mask, n->mask, 4) && !memcmp(cfg.gw, n->gw, 4))
+            return;
+        memcpy(cfg.ip, n->ip, 4);
+        memcpy(cfg.mask, n->mask, 4);
+        memcpy(cfg.gw, n->gw, 4);
+    } else if (cfg.dhcp) {
+        return;
+    }
+    cfg.dhcp = n->dhcp;
+    if (config_save())
+        return;
+    log_printf("unifi: new address, the management chip restarts\r\n");
+    restart_at = (ms_now + 3000) | 1;   /* after the applied version is stored */
+}
+
+/* Port and PoE enable, VLANs, speeds, address and the settings above are applied */
 uint8_t uh_apply(void)
 {
+    const char *why;
     int i;
 
-    vlan_ignored = uf_plan.nv > 1;
     for (i = 0; i < UF_NPORTS; i++) {
         int en = (uf_plan.enable >> i) & 1;
 
-        if (uf_plan.pvid[i] != 1)
-            vlan_ignored = 1;
         /* the controller's names show on the switch's own page too */
         if (((uf_plan.has_name >> i) & 1) && uf_plan.name[i][0]) {
             strncpy(cfg.name[i], uf_plan.name[i], sizeof(cfg.name[0]) - 1);
@@ -194,6 +288,10 @@ uint8_t uh_apply(void)
                 return UF_AE_TABLE;
             ports[i].enabled = (uint8_t)en;
         }
+        if (uf_plan.speed[i] != cfg.speed[i] && !(i + 1 == cfg.uplink && uf_plan.speed[i] > 1)) {
+            cfg.speed[i] = uf_plan.speed[i];
+            sw_port_speed(i + 1);
+        }
         if (i < UF_NPOE) {
             int on = en && !((uf_plan.poe_off >> i) & 1);
             if (on != poe_port_wanted(i + 1))
@@ -201,8 +299,11 @@ uint8_t uh_apply(void)
         }
     }
     apply_extras();
-    if (vlan_ignored)
-        log_printf("unifi: VLAN settings received but NOT applied by this firmware\r\n");
+    why = apply_vlans();
+    vlan_ignored = why != 0;
+    if (why)
+        log_printf("unifi: VLANs NOT applied: %s\r\n", why);
+    apply_net();
     return UF_AE_NONE;
 }
 
@@ -305,6 +406,10 @@ void unifi_poll(void)
 {
     static uint32_t first;
 
+    if (restart_at && (int32_t)(ms_now - restart_at) >= 0) {
+        restart_at = 0;
+        sys_reboot();
+    }
     if (!net.up)
         return;
     /* let the PoE controller and the switches be read once before reporting */

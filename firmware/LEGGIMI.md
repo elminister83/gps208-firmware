@@ -150,23 +150,29 @@ Tienilo sulla VLAN di gestione e non esporlo a Internet.
   dopo 5 minuti.
 - Test cavo: non sull'uplink; il collegamento della porta cade per qualche secondo.
 - STP e LLDP non ci sono. Isolamento e mirroring valgono tra porte dello stesso
-  chip. Le VLAN chieste dal controller UniFi non vengono applicate.
+  chip.
 
 ## Con UniFi
 
 | Dal controller | Effetto |
 |---|---|
-| porte, PoE, nomi, riavvio del dispositivo | applicati |
+| porte, PoE, nomi, riavvio del dispositivo | applicati; i nomi compaiono anche sulla pagina |
+| velocità e duplex fissati | applicati (sull'uplink solo auto e 1000) |
+| indirizzo IP: DHCP o fisso | applicato; il chip di gestione si riavvia, traffico e PoE no |
 | jumbo frame | applicato |
 | protezione dagli anelli (su una porta qualsiasi) | accende il rilevamento, con spegnimento |
 | aggregazione | gruppo LACP, se l'hardware può formarlo |
 | controllo di flusso | applicato se il valore è riconosciuto (formato mai visto) |
 | QoS, IGMP snooping, ACL, test cavo | **non arrivano**: si impostano dalla pagina o dalla seriale |
-| VLAN | ricevute, non applicate |
+| VLAN | applicate, fino a 8; rifiutate se toglierebbero la gestione dall'uplink |
 | VLAN di gestione | accettata se è la 1 o quella già impostata qui |
 
 Quello che il controller invia prevale su quanto impostato a mano. I nomi delle
 chiavi vengono dal progetto goodtop-unifi.
+
+Le VLAN del controller **non hanno la conferma entro 60 secondi** che ha la pagina:
+si applicano subito. Il firmware controlla solo che la VLAN di gestione resti
+sull'uplink com'era.
 
 Provato con un controller vero (Network 10.6.109), col firmware nell'emulatore:
 adozione, porta spenta, PoE spento («shutdown»), riavvio PoE e nome della porta. Le

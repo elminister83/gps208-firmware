@@ -125,32 +125,43 @@ static uint8_t hexnib(UF_X char c)
 	return 0xff;
 }
 
-/* "http://a.b.c.d[:port]/..." into uf_mgmt.inform_ip/port */
-static void parse_inform_url(void)
+/* four numbers from p; returns what follows them, 0 if they are not there */
+static UF_X const char *dotted(UF_X const char * UF_X p, UF_X uint8_t * UF_X out)
 {
-	UF_X const char * UF_X p = vs;
 	UF_X const char * UF_X q;
 	UF_X uint8_t i;
 	UF_X uint16_t v;
 
-	if (ve - p < 8 || p[0] != 'h' || p[1] != 't' || p[2] != 't' || p[3] != 'p' || p[4] != ':' || p[5] != '/' || p[6] != '/')
-		return;
-	p += 7;
 	for (i = 0; i < 4; i++) {
 		q = p;
 		while (q < ve && *q >= '0' && *q <= '9')
 			q++;
 		v = dec(p, q);
 		if (v > 255)
-			return;
-		uf_mgmt.inform_ip[i] = (uint8_t)v;
+			return 0;
+		out[i] = (uint8_t)v;
 		if (i < 3) {
 			if (q >= ve || *q != '.')
-				return;
+				return 0;
 			q++;
 		}
 		p = q;
 	}
+	return p;
+}
+
+/* "http://a.b.c.d[:port]/..." into uf_mgmt.inform_ip/port */
+static void parse_inform_url(void)
+{
+	UF_X const char * UF_X p = vs;
+	UF_X const char * UF_X q;
+	UF_X uint16_t v;
+
+	if (ve - p < 8 || p[0] != 'h' || p[1] != 't' || p[2] != 't' || p[3] != 'p' || p[4] != ':' || p[5] != '/' || p[6] != '/')
+		return;
+	p = dotted(p + 7, uf_mgmt.inform_ip);
+	if (!p)
+		return;
 	uf_mgmt.inform_port = 80;
 	if (p < ve && *p == ':') {
 		q = ++p;
@@ -356,6 +367,14 @@ static void sys_port_line(void)
 			uf_sys.keep_off |= (uint16_t)(1 << (port - 1));
 		else
 			note_unknown();
+	} else if (key_rest_is("autoneg")) {
+		sp->manual = val_is("disabled");
+	} else if (key_rest_is("duplex")) {
+		sp->half = val_is("disabled");
+	} else if (key_rest_is("speed")) {
+		sp->speed = dec(vs, ve);
+	} else if (key_rest_is("ld_mode")) {
+		/* sent with the speed, nothing to do with it here */
 	} else if (key_rest_is("name")) {
 		for (i = 0; vs + i < ve && i < UF_NAME_LEN - 1; i++) {
 			c = vs[i];
@@ -365,6 +384,24 @@ static void sys_port_line(void)
 		sp->has_name = 1;
 	} else {
 		note_unknown();
+	}
+}
+
+static void sys_net_line(void)
+{
+	if (key_rest_is("netconf.1.ip"))
+		dotted(vs, uf_sys.net.ip);
+	else if (key_rest_is("netconf.1.netmask"))
+		dotted(vs, uf_sys.net.mask);
+	else {
+		cur = ks;
+		if (key_rest_is("route.1.gateway"))
+			dotted(vs, uf_sys.net.gw);
+		else {
+			cur = ks;
+			if (key_rest_is("dhcpc.1.status") && val_is("enabled"))
+				uf_sys.net.dhcp = 1;
+		}
 	}
 }
 
@@ -378,8 +415,11 @@ uint8_t uf_sys_parse(UF_X const char * UF_X s) UF_BANKED
 	while (s) {
 		s = next_line(s);
 		s_line++;
-		if (!eat("switch."))
+		if (!eat("switch.")) {
+			if (vs)
+				sys_net_line();
 			continue;
+		}
 		uf_sys.n_switch++;
 		if (!vs) {
 			sys_fail(UF_CE_SYNTAX);
@@ -460,6 +500,16 @@ uint8_t uf_plan_build(void) UF_BANKED
 		if (uf_sys.p[p_j].poe_off)
 			uf_plan.poe_off |= (uint16_t)(1 << p_j);
 
+	for (p_j = 0; p_j < UF_NPORTS; p_j++) {
+		p_mem = uf_sys.p[p_j].speed;
+		if (!uf_sys.p[p_j].manual)
+			continue;
+		if (p_mem == 1000)
+			uf_plan.speed[p_j] = 1;
+		else if (p_mem == 100 || p_mem == 10)
+			uf_plan.speed[p_j] = (uint8_t)((p_mem == 100 ? 2 : 4) + uf_sys.p[p_j].half);
+	}
+	uf_plan.net = uf_sys.net;
 	uf_plan.jumbo = uf_sys.jumbo;
 	uf_plan.loop = uf_sys.keep_on ? 2 : uf_sys.keep_off ? 1 : 0;
 	uf_plan.flow_on = uf_sys.flow_on;

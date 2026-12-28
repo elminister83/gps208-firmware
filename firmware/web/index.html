@@ -460,7 +460,7 @@ vlan:{t:'VLAN',i:'vlan',cfg:1,make(C){
     h('div',{class:'form'},h('label',null,'Management VLAN (where the page and UniFi answer, when VLANs are on)',select(list.map(x=>[x.id,x.id+(x.n?' · '+x.n:'')]),mv,{onchange:e=>mv=+e.target.value}))),
     h('div',{class:'row',style:'margin-top:12px'},h('button',{class:'pri',onclick:apply},'Apply'),h('button',{onclick:()=>go('vlan')},'Discard changes'))),
    C.int.some(x=>x.link<0)||C.int.every(x=>x.cpu<0)?h('div',{class:'alert'},'The firmware has not yet recognised the internal links between the two chips: VLANs cannot be turned on. See System → Internal links.'):null,
-   S.u.vlan?h('div',{class:'alert'},'The UniFi controller asked for VLANs: set them here, they are not copied from the controller.'):null].filter(Boolean));
+   S.u.vlan?h('div',{class:'alert'},'The VLANs sent by the UniFi controller could not be applied: the serial console says why.'):null].filter(Boolean));
  }
  draw();
  return {el:h('div',null,head('VLAN','Up to 8 separate networks on the same cables.'),body)};
@@ -537,7 +537,7 @@ unifi:{t:'UniFi',i:'cloud',make(){
    h('div',{class:'card'},h('h2',null,'Controller'),h('div',{class:'form'},h('label',null,'UniFi agent',on),h('label',null,'Controller address (0.0.0.0 = gateway)',ip),h('label',null,'Inform port',port)),
     h('div',{class:'row'},h('button',{class:'pri',onclick:()=>post('/api/settings','unifi='+on.value+'&ctrl='+ip.value+'&cport='+(+port.value))},'Save'),h('button',{onclick:reboot},'Restart to apply'),
      h('button',{class:'bad',onclick:()=>{if(confirm('Remove the adoption?'))post('/api/forget')}},'Remove adoption')),
-    h('p',{class:'note'},'These work from the controller: ports on and off, PoE, names, restarting the powered device. The controller VLANs are not applied.'))),
+    h('p',{class:'note'},'These work from the controller: ports on and off, PoE, names, restarting the powered device and VLANs.'))),
   update(){
    k[0].set(!S.c.unifi?'off':S.u.ad?'adopted':'waiting');
    k[1].set(S.u.ok);k[2].set(S.u.fail);k[3].set(S.u.http||'–');
