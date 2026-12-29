@@ -2,16 +2,19 @@
 
 English · [Italiano](README.it.md)
 
+<p align="center"><img src="docs/images/gps208.png" width="447" alt="GPS208 V6: two uplink ports and eight PoE ports"></p>
+
 Replacement firmware for the management processor (WCH CH579F) of the **GPS208 V6**
 8+2 port PoE switch: local web interface, serial console and UniFi adoption, with no
 vendor cloud.
 
 > [!WARNING]
-> **Experimental.** An early build has run on one real switch: network, DHCP and web
-> page work and the front ports are mapped. **The current version and much of what it
-> can do have only run in the emulator.** Flashing means erasing the chip, and the
-> factory firmware is read protected: once erased it is **gone for good**. You do it at
-> your own risk.
+> **Experimental, but working.** Tried on a real GPS208 V6: network, web page, update
+> from the browser, PoE, the switching and traffic functions, recovery after a power cut
+> and adoption by a real UniFi controller. **Everything tried works.** It is one unit;
+> the few points not confirmed are listed in [firmware/README.md](firmware/README.md).
+> Flashing means erasing the chip, and the factory firmware is read protected: once
+> erased it is **gone for good**. You do it at your own risk.
 
 ## What it does
 
@@ -25,10 +28,20 @@ controller, so both keep working while this program restarts.
 | Switching | 8 VLANs, selectable management VLAN, LACP and static aggregation, IGMP/MLD snooping, jumbo frames, flow control, loop detection |
 | Traffic | QoS, ACL rules, mirroring, port isolation, rate limit, storm control, EEE |
 | Management | web interface, switch name (DHCP, UniFi), firmware update from the browser; serial console for password, network and restart |
-| UniFi | adoption as a US8P150 (tried with a real controller, Network 10.6.109, with the firmware running in the emulator) |
+| UniFi | adoption as a US8P150, tried on the real switch with a real controller (Network 10.6.109) |
 
 **Language:** the whole interface (web page, serial console and serial script) is in
 **English**, and so is the source code. The pinout notes are in Italian.
+
+## The web interface
+
+Screenshots from the demo, with simulated data.
+
+![Dashboard: front panel, PoE power and voltage, traffic graphs](docs/images/dashboard.jpg)
+
+![VLAN page in the dark theme](docs/images/vlan.jpg)
+
+![System page: management network and password](docs/images/system.jpg)
 
 ## Security
 
@@ -98,8 +111,7 @@ numbers, serial commands, security and limits. In short:
 - keep the bootloader enabled and **do not erase the DataFlash**, which holds the
   factory identity of the unit.
 
-What only real hardware can confirm (PoE control, switch registers, DHCP on a new
-management VLAN, UniFi with a real controller) is listed in the same file.
+What has not been confirmed on hardware yet is listed in the same file.
 
 ## Layout
 

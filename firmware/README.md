@@ -4,11 +4,20 @@ Replaces the program of the management processor. Traffic between the ports is s
 by the RTL8367S chips and PoE is driven by the U4 controller: both keep working while
 this program is stopped or restarting.
 
-**Status.** Tried on one real switch with 0.9.0: it starts, talks to both switch chips,
-gets an address by DHCP, serves the web page, takes an update from the page, is adopted
-by UniFi, links on the right port numbers and turns PoE off on the right port. It showed
-the watts listed from the wrong end, fixed in 0.9.1. **Much of what it can do has never
-been tried on hardware** (see the list further down).
+**Status.** Tried on a real GPS208 V6, up to version 0.9.1, and **everything tried
+works**, also with a real UniFi controller. Seen working on the switch:
+
+- start, both switch chips, address by DHCP, web page and password
+- update from the web page
+- port numbers as on the case, link and speed, traffic counters
+- PoE on/off, power cycle and total limit, watts per port and PoE voltage
+- VLANs, mirroring, bandwidth limits, MAC table, loop detection, cable test, jumbo
+  frames, flow control, QoS, aggregation and LACP, IGMP snooping, ACLs
+- the recovery program after a power cut
+- adoption by UniFi
+
+The two points still unconfirmed are listed
+[at the end](#not-yet-confirmed-on-hardware). One unit, one board revision.
 
 ## Port numbers
 
@@ -131,9 +140,8 @@ Keep it on the management VLAN and do not expose it to the Internet.
 
 - Aggregation: two to four ports among ports 5–8, or among ports 1–3, one group for each
   switch chip. The uplink cannot be grouped.
-- LACP on the chip without the processor goes through the internal link: the least
-  certain part without hardware. If the management disappears, on the console
-  `lag off`, then `save`.
+- LACP on the chip without the processor goes through the internal link. If the
+  management disappears, on the console `lag off`, then `save`.
 - Port and ACL priorities apply between ports of the same chip (chip 0: ports 4–8;
   chip 1: ports 1–3 and the uplinks); between the two, 802.1p tags or DSCP are needed.
 - Loop detection never turns the uplink off; a port turned off is tried again after 5
@@ -166,9 +174,10 @@ the goodtop-unifi project. VLANs from the controller **have no 60 second confirm
 they apply at once, and the firmware only checks that the management VLAN stays on the
 uplink as before.
 
-Tried with a real controller (Network 10.6.109), with the firmware in the emulator:
-adoption, port off, PoE off ("shutdown"), PoE restart and port name. The other rows have
-only been tried with the simulated controller, and so has the new port numbering.
+Tried with a real controller (Network 10.6.109), first with the firmware in the emulator
+(adoption, port off, PoE off ("shutdown"), PoE restart and port name), then on the real
+switch, where what was tried works. Not every row of the table has been tried against the
+real controller.
 
 ## Serial console
 
@@ -312,17 +321,13 @@ one.
 Emergency commands on the console (after the password): `vlan off`, then `save`;
 `defaults`, then the new password, `save` and `reboot`.
 
-## Only hardware can confirm
+## Not yet confirmed on hardware
 
-- PoE power cycle and total limit with powered devices.
-- The registers used for VLANs, mirroring, bandwidth, the MAC table, loops, cable test,
-  jumbo frames, flow control, QoS, aggregation, LACP, IGMP and ACLs: they come from the
-  Realtek libraries and have only been tried against the fake switch.
+No fault is known in these; they have just not been checked.
+
 - The new DHCP request when the management VLAN changes: it uses WCH's network library,
   which the emulator does not run.
-- The recovery program after a power cut.
-- What UniFi changes on the real switch, beyond adoption.
-- The socket of Uplink 1.
+- The UniFi settings of the table above that have not been tried on the real switch.
 
 ## Folders
 

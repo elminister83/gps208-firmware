@@ -17,6 +17,9 @@ local/
 *.jpg
 *.zip
 foto/
+# the pictures shown in the README
+!docs/images/*.png
+!docs/images/*.jpg
 
 # local editor and assistant settings
 .claude/
