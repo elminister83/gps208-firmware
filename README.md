@@ -127,6 +127,10 @@ What has not been confirmed on hardware yet is listed in the same file.
 
 ## Credits and licences
 
+This project is released under the [MIT licence](LICENSE), with these exceptions: the
+files listed below keep their own terms, and the picture of the switch belongs to its
+owner.
+
 - UniFi agent adapted from [HoraFlex](https://github.com/msaifuddin/HoraFlex), MIT
   ([licence](firmware/unifi/LICENSE-HoraFlex)).
 - [RTLPlayground](https://github.com/hlyi/RTLPlayground),

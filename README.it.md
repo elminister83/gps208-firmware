@@ -121,6 +121,10 @@ seriali, sicurezza, limiti e le cose non ancora confermate sull'hardware.
 
 ## Crediti e licenze
 
+Il progetto è pubblicato con [licenza MIT](LICENSE), con queste eccezioni: i file
+elencati qui sotto mantengono le loro condizioni, e la foto dello switch appartiene al
+suo proprietario.
+
 - Agente UniFi adattato da [HoraFlex](https://github.com/msaifuddin/HoraFlex), licenza
   MIT ([testo](firmware/unifi/LICENSE-HoraFlex)).
 - [RTLPlayground](https://github.com/hlyi/RTLPlayground),
